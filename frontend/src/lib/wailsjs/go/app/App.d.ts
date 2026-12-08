@@ -7,6 +7,8 @@ import {context} from '../models';
 
 export function AjouterPiecesJointes(arg1:number,arg2:Array<string>):Promise<Array<ged.Resultat>>;
 
+export function AjouterSignataire(arg1:string,arg2:app.NouveauSignataire):Promise<string>;
+
 export function AnalyserFichiers(arg1:Array<string>):Promise<Array<app.Analyse>>;
 
 export function ChangerCategorie(arg1:number,arg2:string):Promise<void>;
@@ -15,7 +17,15 @@ export function ChoisirDossier():Promise<string>;
 
 export function ChoisirFichiers():Promise<Array<string>>;
 
+export function ChoisirImageSignature():Promise<string>;
+
 export function ChoisirPiecesJointes():Promise<Array<string>>;
+
+export function CombinerActe(arg1:number,arg2:Array<number>,arg3:boolean):Promise<number>;
+
+export function DefinirMotDePasse(arg1:string,arg2:string):Promise<void>;
+
+export function EnregistrerCopieModifiee(arg1:number,arg2:string,arg3:string):Promise<number>;
 
 export function FicheActe(arg1:number):Promise<app.Fiche>;
 
@@ -29,6 +39,8 @@ export function Importer(arg1:Array<ged.Demande>):Promise<Array<ged.Resultat>>;
 
 export function ListeActes(arg1:store.FiltreActes):Promise<Array<store.ActeResume>>;
 
+export function ListeSignataires():Promise<Array<store.Signataire>>;
+
 export function MontrerDocument(arg1:number):Promise<void>;
 
 export function OuvrirDocument(arg1:number):Promise<void>;
@@ -39,4 +51,8 @@ export function Quit():Promise<void>;
 
 export function Shutdown(arg1:context.Context):Promise<void>;
 
+export function SignaturesProtegees():Promise<boolean>;
+
 export function Startup(arg1:context.Context):Promise<void>;
+
+export function SupprimerSignataire(arg1:string,arg2:number):Promise<void>;

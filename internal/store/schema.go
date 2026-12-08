@@ -107,6 +107,21 @@ CREATE TABLE parametres (
 	valeur TEXT NOT NULL
 );
 `},
+	{2, "signataires", `
+-- Personnes dont la signature (image PNG) peut être apposée sur les PDF :
+-- le chef d'établissement, et les délégataires pendant leur délégation.
+CREATE TABLE signataires (
+	id         INTEGER PRIMARY KEY,
+	nom        TEXT NOT NULL,
+	fonction   TEXT NOT NULL DEFAULT '',
+	fichier    TEXT NOT NULL,
+	uai        TEXT NOT NULL DEFAULT '',
+	acte_delegation_id INTEGER REFERENCES actes(id) ON DELETE SET NULL,
+	valide_du  TEXT NOT NULL DEFAULT '',
+	valide_au  TEXT NOT NULL DEFAULT '',
+	cree_le    TEXT NOT NULL
+);
+`},
 }
 
 func (s *Store) migrate() error {

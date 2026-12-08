@@ -173,3 +173,43 @@ func TestActesDocumentsRecherche(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestMotDePasseEtSignataires(t *testing.T) {
+	s := openTest(t)
+	q := s.DB()
+	if ok, _ := MotDePasseDefini(q); ok {
+		t.Fatal("aucun mot de passe au départ")
+	}
+	if err := DefinirMotDePasse(q, "", "court"); err == nil {
+		t.Error("mot de passe trop court accepté")
+	}
+	if err := DefinirMotDePasse(q, "", "secret-fictif"); err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifierMotDePasse(q, "secret-fictif"); err != nil {
+		t.Error(err)
+	}
+	if err := VerifierMotDePasse(q, "autre"); !errors.Is(err, ErrMotDePasse) {
+		t.Errorf("mauvais mot de passe : %v", err)
+	}
+	if err := DefinirMotDePasse(q, "faux", "nouveau-secret"); !errors.Is(err, ErrMotDePasse) {
+		t.Error("changement sans l'ancien mot de passe accepté")
+	}
+	if err := DefinirMotDePasse(q, "secret-fictif", "nouveau-secret"); err != nil {
+		t.Fatal(err)
+	}
+
+	sg := &Signataire{Nom: "Camille Martin", Fonction: "Principale"}
+	if err := InsertSignataire(q, sg); err != nil {
+		t.Fatal(err)
+	}
+	_ = SetFichierSignataire(q, sg.ID, "organact_donnees/signatures/1.png")
+	l, _ := Signataires(q)
+	if len(l) != 1 || l[0].Fichier == "" {
+		t.Errorf("signataires = %+v", l)
+	}
+	_ = SupprimerSignataire(q, sg.ID)
+	if l, _ := Signataires(q); len(l) != 0 {
+		t.Error("signataire non supprimé")
+	}
+}

@@ -38,12 +38,14 @@ func main() {
 
 	service := app.New(baseDir)
 	err := wails.Run(&options.App{
-		Title:            "Organ'act",
-		Width:            1360,
-		Height:           860,
-		MinWidth:         1024,
-		MinHeight:        680,
-		AssetServer:      &assetserver.Options{Assets: assets},
+		Title:     "Organ'act",
+		Width:     1360,
+		Height:    860,
+		MinWidth:  1024,
+		MinHeight: 680,
+		// Middleware : les documents et images de signature sont servis à
+		// l'interface par identifiant (voir app.PrefixeFichiers).
+		AssetServer:      &assetserver.Options{Assets: assets, Middleware: app.Middleware(service)},
 		BackgroundColour: &options.RGBA{R: 245, G: 246, B: 250, A: 1},
 		OnStartup:        service.Startup,
 		OnShutdown:       service.Shutdown,

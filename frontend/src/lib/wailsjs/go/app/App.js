@@ -6,6 +6,10 @@ export function AjouterPiecesJointes(arg1, arg2) {
   return window['go']['app']['App']['AjouterPiecesJointes'](arg1, arg2);
 }
 
+export function AjouterSignataire(arg1, arg2) {
+  return window['go']['app']['App']['AjouterSignataire'](arg1, arg2);
+}
+
 export function AnalyserFichiers(arg1) {
   return window['go']['app']['App']['AnalyserFichiers'](arg1);
 }
@@ -22,8 +26,24 @@ export function ChoisirFichiers() {
   return window['go']['app']['App']['ChoisirFichiers']();
 }
 
+export function ChoisirImageSignature() {
+  return window['go']['app']['App']['ChoisirImageSignature']();
+}
+
 export function ChoisirPiecesJointes() {
   return window['go']['app']['App']['ChoisirPiecesJointes']();
+}
+
+export function CombinerActe(arg1, arg2, arg3) {
+  return window['go']['app']['App']['CombinerActe'](arg1, arg2, arg3);
+}
+
+export function DefinirMotDePasse(arg1, arg2) {
+  return window['go']['app']['App']['DefinirMotDePasse'](arg1, arg2);
+}
+
+export function EnregistrerCopieModifiee(arg1, arg2, arg3) {
+  return window['go']['app']['App']['EnregistrerCopieModifiee'](arg1, arg2, arg3);
 }
 
 export function FicheActe(arg1) {
@@ -50,6 +70,10 @@ export function ListeActes(arg1) {
   return window['go']['app']['App']['ListeActes'](arg1);
 }
 
+export function ListeSignataires() {
+  return window['go']['app']['App']['ListeSignataires']();
+}
+
 export function MontrerDocument(arg1) {
   return window['go']['app']['App']['MontrerDocument'](arg1);
 }
@@ -70,6 +94,14 @@ export function Shutdown(arg1) {
   return window['go']['app']['App']['Shutdown'](arg1);
 }
 
+export function SignaturesProtegees() {
+  return window['go']['app']['App']['SignaturesProtegees']();
+}
+
 export function Startup(arg1) {
   return window['go']['app']['App']['Startup'](arg1);
+}
+
+export function SupprimerSignataire(arg1, arg2) {
+  return window['go']['app']['App']['SupprimerSignataire'](arg1, arg2);
 }

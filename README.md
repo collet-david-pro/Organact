@@ -18,9 +18,11 @@ Logiciel de bureau pour **ranger et suivre les actes administratifs** des établ
 - **Range les documents** dans `Actes/<année>/<catégorie>/<numéro> - <titre>/`, visibles dans l'Explorateur. Les fichiers d'origine ne sont jamais modifiés ; les copies rangées sont en lecture seule.
 - **Pièces jointes** : le nombre annoncé dans l'acte est suivi, les pièces se déposent sur la fiche de l'acte (tout format).
 - **Recherche plein texte** dans les actes et tous leurs documents.
+- **Signer et annoter les PDF** : signatures enregistrées en PNG transparent (protégées par un mot de passe pour l'ajout et la suppression), placées à la souris, texte libre, date du jour. Le résultat est une copie rangée à côté de l'original, qui n'est jamais modifié.
+- **PDF combiné en un clic** : l'acte, ses pièces jointes (ou leur version signée) et ses documents de suivi dans un seul PDF, avec page de garde, sommaire et signets.
 - **Base locale SQLite**, sauvegardée automatiquement à chaque ouverture ; un fichier `acte.json` dans chaque dossier d'acte permet de la reconstruire.
 
-À venir : suivi de l'affichage des actes, signature et annotation des PDF, PDF combiné de l'acte et de ses pièces, contrôle d'intégrité du dossier, sauvegarde complète.
+À venir : suivi de l'affichage des actes, PDF combiné d'une séance, conversion des documents Word, contrôle d'intégrité du dossier, sauvegarde complète.
 
 ## Technique
 
@@ -31,6 +33,9 @@ Logiciel de bureau pour **ranger et suivre les actes administratifs** des établ
 | Interface | Svelte 5, TypeScript, Tailwind CSS 4 |
 | Lecture des PDF | [ledongthuc/pdf](https://github.com/ledongthuc/pdf) (BSD) |
 | Base de données | SQLite via [modernc.org/sqlite](https://gitlab.com/cznic/sqlite) (Go pur, BSD) |
+| Affichage des PDF | [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0) |
+| Modification des PDF | [pdf-lib](https://pdf-lib.js.org/) (MIT) |
+| Fusion des PDF | [pdfcpu](https://pdfcpu.io/) (Apache 2.0), page de garde avec [gofpdf](https://github.com/phpdave11/gofpdf) (MIT) |
 
 Structure :
 
@@ -41,6 +46,7 @@ internal/demact/        reconnaissance des documents Dém'Act et de l'export CSV
 internal/classement/    proposition de catégorie
 internal/store/         base SQLite (schéma, migrations, sauvegardes, verrou)
 internal/ged/           rangement des documents dans le dossier de stockage
+internal/pdfgen/        PDF combiné (fusion, images, page de garde, signets)
 internal/app/           services exposés à l'interface
 frontend/               interface Svelte
 ```

@@ -1,9 +1,10 @@
 <script lang="ts">
   // Fiche d'un acte : informations lues dans Dém'Act, catégorie, documents
   // rangés, et ajout des pièces jointes (glisser-déposer ou sélection).
-  import { ArrowLeft, ExternalLink, FileText, FolderOpen, Loader2, Paperclip, Upload } from '@lucide/svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, FileStack, FileText, FolderOpen, Loader2, Paperclip, PenLine, Upload } from '@lucide/svelte'
   import { onDestroy, onMount } from 'svelte'
   import { Api, dateFr, emetteurs, statuts, type Categorie, type Fiche } from '../lib/api'
+  import Modal from '../lib/components/Modal.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { navigate, notify, route } from '../lib/state.svelte'
   import { OnFileDrop, OnFileDropOff } from '../lib/wailsjs/runtime/runtime'
@@ -61,13 +62,62 @@
     }
   }
 
+  // PDF combiné : documents choisis et ordre. Par défaut : l'acte, puis les
+  // pièces jointes (dans leur version signée quand elle existe).
+  type Choix = { id: number; titre: string; coche: boolean; integrable: boolean }
+  let combineOuvert = $state(false)
+  let choix = $state<Choix[]>([])
+  let pageGarde = $state(true)
+  let generation = $state(false)
+
+  const integrable = (nom: string) => /\.(pdf|jpe?g|png)$/i.test(nom)
+
+  function ouvrirCombine() {
+    if (!fiche) return
+    const docs = fiche.documents.filter((d) => d.role !== 'combine')
+    const remplaces = new Set(docs.filter((d) => d.role === 'derive').map((d) => Number(d.infos?.source)))
+    const rang = (r: string) => ({ acte: 0, piece_jointe: 1, derive: 1, recepisse: 2, accuse_reception: 2, bordereau: 2 })[r] ?? 3
+    choix = [...docs]
+      .sort((a, b) => rang(a.role) - rang(b.role) || a.ordre - b.ordre || a.id - b.id)
+      .map((d) => ({
+        id: d.id,
+        titre: d.role === 'acte' ? `Acte : ${d.nom}` : d.libelle || d.nom,
+        integrable: integrable(d.nom),
+        coche: integrable(d.nom) && (d.role === 'acte' || d.role === 'derive' || (d.role === 'piece_jointe' && !remplaces.has(d.id))),
+      }))
+    combineOuvert = true
+  }
+
+  function deplacer(i: number, delta: number) {
+    const j = i + delta
+    if (j < 0 || j >= choix.length) return
+    ;[choix[i], choix[j]] = [choix[j], choix[i]]
+  }
+
+  async function generer() {
+    generation = true
+    try {
+      const id = await Api.CombinerActe(acteIdNum, choix.filter((c) => c.coche).map((c) => c.id), pageGarde)
+      combineOuvert = false
+      notify('PDF combiné enregistré dans le dossier de l’acte')
+      await charger()
+      await Api.OuvrirDocument(id)
+    } catch (e) {
+      notify(String(e), 'error')
+    } finally {
+      generation = false
+    }
+  }
+  const acteIdNum = id
+
   const roles: Record<string, string> = {
     acte: 'Acte',
     piece_jointe: 'Pièce jointe',
     recepisse: 'Récépissé',
     accuse_reception: 'Accusé de réception',
     bordereau: "Bordereau d'instruction",
-    derive: 'Document modifié',
+    derive: 'Copie signée',
+    combine: 'PDF combiné',
     pv: 'Procès-verbal',
     autre: 'Document',
   }
@@ -88,6 +138,7 @@
   <PageHeader title={`Acte n° ${a.numero} · ${a.annee}`} subtitle={a.objet}>
     {#snippet actions()}
       <button class="btn btn-secondary" onclick={() => Api.OuvrirDossierActe(id).catch((e) => notify(String(e), 'error'))}><FolderOpen size={16} />Ouvrir le dossier</button>
+      <button class="btn btn-primary" onclick={ouvrirCombine}><FileStack size={16} />PDF combiné</button>
     {/snippet}
   </PageHeader>
 
@@ -131,7 +182,10 @@
                   </button>
                   {#if d.infos?.decision}<p class="mt-0.5 pl-6 text-[12px]">Décision : <span class="font-medium">{d.infos.decision}</span></p>{/if}
                 </td>
-                <td class="w-10 text-right">
+                <td class="w-24 text-right whitespace-nowrap">
+                  {#if d.nom.toLowerCase().endsWith('.pdf') && d.role !== 'combine'}
+                    <button class="btn btn-ghost btn-icon btn-sm" title="Signer, annoter (crée une copie)" onclick={() => navigate('editeur', { acteId: id, documentId: d.id })}><PenLine size={14} /></button>
+                  {/if}
                   <button class="btn btn-ghost btn-icon btn-sm" title="Montrer dans l'Explorateur" onclick={() => Api.MontrerDocument(d.id)}><ExternalLink size={14} /></button>
                 </td>
               </tr>
@@ -188,3 +242,26 @@
 {:else}
   <div class="card flex items-center gap-3 p-5 text-[13.5px]"><Loader2 size={18} class="animate-spin text-primary" />Chargement…</div>
 {/if}
+
+<Modal bind:open={combineOuvert} title="PDF combiné" subtitle="Un seul PDF réunissant les documents cochés, dans cet ordre." size="md">
+  <div class="space-y-1.5">
+    {#each choix as c, i (c.id)}
+      <div class="flex items-center gap-2 rounded-control border border-line px-3 py-2 {c.integrable ? '' : 'opacity-60'}">
+        <input type="checkbox" bind:checked={c.coche} disabled={!c.integrable} />
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-[13px]">{c.titre}</p>
+          {#if !c.integrable}<p class="text-[11.5px] text-warning">Format non intégrable : convertissez-le en PDF</p>{/if}
+        </div>
+        <button class="btn btn-ghost btn-icon btn-sm" disabled={i === 0} onclick={() => deplacer(i, -1)} aria-label="Monter"><ArrowUp size={14} /></button>
+        <button class="btn btn-ghost btn-icon btn-sm" disabled={i === choix.length - 1} onclick={() => deplacer(i, 1)} aria-label="Descendre"><ArrowDown size={14} /></button>
+      </div>
+    {/each}
+  </div>
+  <label class="mt-4 flex cursor-pointer items-center gap-2 text-[13px]"><input type="checkbox" bind:checked={pageGarde} />Page de garde avec sommaire</label>
+  {#snippet footer()}
+    <button class="btn btn-secondary" onclick={() => (combineOuvert = false)}>Annuler</button>
+    <button class="btn btn-primary" disabled={generation || !choix.some((c) => c.coche)} onclick={generer}>
+      {#if generation}<Loader2 size={16} class="animate-spin" />Génération…{:else}<FileStack size={16} />Générer et ouvrir{/if}
+    </button>
+  {/snippet}
+</Modal>

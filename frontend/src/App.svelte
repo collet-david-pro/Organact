@@ -1,6 +1,6 @@
 <script lang="ts">
   // Structure de l'application : menu latéral, barre supérieure et page courante.
-  import { DatabaseZap, FilePlus2, Files, FolderKanban, Info, LayoutDashboard, Moon, Power, Sun } from '@lucide/svelte'
+  import { DatabaseZap, FilePlus2, Files, FolderKanban, Info, LayoutDashboard, Moon, PenLine, Power, Sun } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { Api } from './lib/api'
   import Toasts from './lib/components/Toasts.svelte'
@@ -10,6 +10,8 @@
   import Acte from './pages/Acte.svelte'
   import Actes from './pages/Actes.svelte'
   import Ajout from './pages/Ajout.svelte'
+  import Editeur from './pages/Editeur.svelte'
+  import Signatures from './pages/Signatures.svelte'
 
   type NavItem = { page: Page; label: string; icon: Component<{ size?: number; class?: string }> }
   const nav: { title: string; items: NavItem[] }[] = [
@@ -21,10 +23,24 @@
         { page: 'ajout', label: 'Ajouter des actes', icon: FilePlus2 },
       ],
     },
-    { title: 'Outils', items: [{ page: 'apropos', label: 'À propos', icon: Info }] },
+    {
+      title: 'Outils',
+      items: [
+        { page: 'signatures', label: 'Signatures', icon: PenLine },
+        { page: 'apropos', label: 'À propos', icon: Info },
+      ],
+    },
   ]
 
-  const pages: Record<Page, Component> = { accueil: Accueil, ajout: Ajout, actes: Actes, acte: Acte, apropos: About }
+  const pages: Record<Page, Component> = {
+    accueil: Accueil,
+    ajout: Ajout,
+    actes: Actes,
+    acte: Acte,
+    editeur: Editeur,
+    signatures: Signatures,
+    apropos: About,
+  }
   const CurrentPage = $derived(pages[route.page])
 
   let version = $state('')

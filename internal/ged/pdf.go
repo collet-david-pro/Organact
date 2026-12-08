@@ -1,0 +1,197 @@
+package ged
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"organact/internal/pdfgen"
+	"organact/internal/store"
+)
+
+// RoleCombine est le rôle du PDF combiné d'un acte (une copie de travail,
+// remplacée à chaque nouvelle génération).
+const RoleCombine = "combine"
+
+// EnregistrerDerive range une copie modifiée (signée, annotée) d'un document
+// à côté de l'original, qui n'est pas touché. description résume les
+// modifications (« signature de Camille Martin, texte »).
+func (g *GED) EnregistrerDerive(sourceID int64, data []byte, description string) (int64, error) {
+	if len(data) < 5 || string(data[:5]) != "%PDF-" {
+		return 0, errors.New("le document produit n'est pas un PDF")
+	}
+	q := g.st.DB()
+	src, err := store.DocumentParID(q, sourceID)
+	if err != nil || src == nil {
+		return 0, errors.Join(errors.New("document d'origine introuvable"), err)
+	}
+	if src.ActeID == 0 {
+		return 0, errors.New("le document d'origine n'est rattaché à aucun acte")
+	}
+	base := strings.TrimSuffix(path.Base(src.Chemin), path.Ext(src.Chemin))
+	dest, err := g.copier(data, path.Join(path.Dir(src.Chemin), base+" - signé.pdf"))
+	if err != nil {
+		return 0, err
+	}
+	sum := sha256.Sum256(data)
+	details, _ := json.Marshal(map[string]any{"source": sourceID, "modifications": description})
+	libelle := src.Libelle
+	if libelle == "" || src.Role == store.RoleActe {
+		libelle = base
+	}
+	var id int64
+	err = g.st.Tx(func(q store.Q) error {
+		d := &store.Document{ActeID: src.ActeID, Role: store.RoleDerive, Libelle: libelle + " (signé)", Ordre: src.Ordre}
+		if err := g.completerDocument(d, dest, path.Base(src.Chemin), hex.EncodeToString(sum[:]), string(details)); err != nil {
+			return err
+		}
+		if err := store.InsertDocument(q, d, ""); err != nil {
+			return err
+		}
+		id = d.ID
+		return store.Journaliser(q, "modification", src.ActeID, fmt.Sprintf("copie modifiée de %s : %s", path.Base(src.Chemin), description))
+	})
+	if err != nil {
+		os.Remove(dest)
+		return 0, err
+	}
+	_ = g.EcrireManifeste(src.ActeID)
+	return id, nil
+}
+
+// Combiner produit le PDF combiné d'un acte à partir des documents choisis,
+// dans l'ordre donné, avec ou sans page de garde. Le précédent PDF combiné
+// de l'acte est remplacé. Renvoie l'identifiant du document produit.
+func (g *GED) Combiner(acteID int64, docIDs []int64, garde bool) (int64, error) {
+	q := g.st.DB()
+	acte, err := store.ActeParID(q, acteID)
+	if err != nil || acte == nil {
+		return 0, errors.Join(errors.New("acte introuvable"), err)
+	}
+	docs, err := store.DocumentsActe(q, acteID)
+	if err != nil {
+		return 0, err
+	}
+	parID := map[int64]store.Document{}
+	for _, d := range docs {
+		parID[d.ID] = d
+	}
+	var sources []pdfgen.Source
+	var sommaire []string
+	for _, id := range docIDs {
+		d, ok := parID[id]
+		if !ok {
+			return 0, fmt.Errorf("document %d étranger à l'acte", id)
+		}
+		abs := filepath.Join(g.root, filepath.FromSlash(d.Chemin))
+		if !pdfgen.Integrable(abs) {
+			return 0, fmt.Errorf("%s : %w", path.Base(d.Chemin), pdfgen.ErrFormat)
+		}
+		titre := d.Libelle
+		if titre == "" {
+			titre = path.Base(d.Chemin)
+		}
+		if d.Role == store.RolePieceJointe {
+			titre = fmt.Sprintf("Pièce jointe %d : %s", d.Ordre, titre)
+		}
+		sources = append(sources, pdfgen.Source{Chemin: abs, Titre: titre})
+		sommaire = append(sommaire, titre)
+	}
+
+	var pg *pdfgen.PageGarde
+	if garde {
+		pg, err = g.pageGarde(acte, sommaire)
+		if err != nil {
+			return 0, err
+		}
+	}
+	nom := fmt.Sprintf("Acte %s - %s - dossier complet.pdf", numeroDossier(acte.Numero), acte.Annee)
+	rel := path.Join(acte.Dossier, nom)
+	tmp := filepath.Join(g.root, filepath.FromSlash(rel)+".nouveau")
+	if err := pdfgen.Combiner(sources, pg, tmp); err != nil {
+		return 0, err
+	}
+	data, err := os.ReadFile(tmp)
+	os.Remove(tmp)
+	if err != nil {
+		return 0, err
+	}
+
+	// Remplacement de l'ancien PDF combiné.
+	for _, d := range docs {
+		if d.Role == RoleCombine {
+			abs := filepath.Join(g.root, filepath.FromSlash(d.Chemin))
+			_ = os.Chmod(abs, 0o644)
+			_ = os.Remove(abs)
+			if err := store.SupprimerDocument(q, d.ID); err != nil {
+				return 0, err
+			}
+		}
+	}
+	dest, err := g.copier(data, rel)
+	if err != nil {
+		return 0, err
+	}
+	sum := sha256.Sum256(data)
+	details, _ := json.Marshal(map[string]any{"documents": docIDs, "pageDeGarde": garde, "genereLe": time.Now().Format("2006-01-02 15:04")})
+	var id int64
+	err = g.st.Tx(func(q store.Q) error {
+		d := &store.Document{ActeID: acteID, Role: RoleCombine, Libelle: "Dossier complet (PDF combiné)"}
+		if err := g.completerDocument(d, dest, nom, hex.EncodeToString(sum[:]), string(details)); err != nil {
+			return err
+		}
+		if err := store.InsertDocument(q, d, ""); err != nil {
+			return err
+		}
+		id = d.ID
+		return store.Journaliser(q, "combine", acteID, fmt.Sprintf("PDF combiné de %d document(s)", len(sources)))
+	})
+	if err != nil {
+		os.Remove(dest)
+		return 0, err
+	}
+	_ = g.EcrireManifeste(acteID)
+	return id, nil
+}
+
+func (g *GED) pageGarde(acte *store.Acte, sommaire []string) (*pdfgen.PageGarde, error) {
+	q := g.st.DB()
+	pg := &pdfgen.PageGarde{Titre: fmt.Sprintf("Acte n° %s · %s", acte.Numero, acte.Annee), SousTitre: acte.Objet, Sommaire: sommaire}
+	etabs, err := store.Etablissements(q)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range etabs {
+		if e.UAI == acte.UAI {
+			pg.Etablissement = e.Nom
+		}
+	}
+	emetteurs := map[string]string{"CA": "Conseil d'administration", "CP": "Commission permanente", "CE": "Chef d'établissement"}
+	ligne := emetteurs[acte.Emetteur]
+	if acte.Transmissible {
+		ligne += " · acte transmissible"
+	} else {
+		ligne += " · acte non transmissible"
+	}
+	pg.Lignes = append(pg.Lignes, ligne)
+	if acte.SeanceID != 0 {
+		if s, _ := store.SeanceParID(q, acte.SeanceID); s != nil {
+			l := fmt.Sprintf("Séance n° %d", s.Numero)
+			if t, err := time.Parse("2006-01-02", s.ReunieLe); err == nil {
+				l += " du " + t.Format("02/01/2006")
+			}
+			pg.Lignes = append(pg.Lignes, l)
+		}
+	}
+	if acte.Remplace != "" {
+		pg.Lignes = append(pg.Lignes, "Annule et remplace l'acte n° "+acte.Remplace)
+	}
+	return pg, nil
+}

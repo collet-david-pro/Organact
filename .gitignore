@@ -63,3 +63,6 @@ go.work
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# --- Fichiers annexes de PDF.js, copiés depuis node_modules ---
+frontend/public/pdfjs/

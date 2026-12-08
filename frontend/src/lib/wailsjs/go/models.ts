@@ -156,6 +156,26 @@ export namespace app {
 		    return a;
 		}
 	}
+	export class NouveauSignataire {
+	    nom: string;
+	    fonction: string;
+	    image: string;
+	    valideDu: string;
+	    valideAu: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new NouveauSignataire(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.nom = source["nom"];
+	        this.fonction = source["fonction"];
+	        this.image = source["image"];
+	        this.valideDu = source["valideDu"];
+	        this.valideAu = source["valideAu"];
+	    }
+	}
 
 }
 
@@ -350,6 +370,34 @@ export namespace store {
 	        this.reunieLe = source["reunieLe"];
 	        this.convoqueeLe = source["convoqueeLe"];
 	        this.presidence = source["presidence"];
+	    }
+	}
+	export class Signataire {
+	    id: number;
+	    nom: string;
+	    fonction: string;
+	    fichier: string;
+	    uai: string;
+	    acteDelegationId: number;
+	    valideDu: string;
+	    valideAu: string;
+	    creeLe: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Signataire(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.nom = source["nom"];
+	        this.fonction = source["fonction"];
+	        this.fichier = source["fichier"];
+	        this.uai = source["uai"];
+	        this.acteDelegationId = source["acteDelegationId"];
+	        this.valideDu = source["valideDu"];
+	        this.valideAu = source["valideAu"];
+	        this.creeLe = source["creeLe"];
 	    }
 	}
 

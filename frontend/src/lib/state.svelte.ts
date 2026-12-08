@@ -1,8 +1,8 @@
 // État global de l'interface (runes Svelte 5) : navigation, notifications et thème.
 
-export type Page = 'accueil' | 'ajout' | 'actes' | 'acte' | 'apropos'
+export type Page = 'accueil' | 'ajout' | 'actes' | 'acte' | 'editeur' | 'signatures' | 'apropos'
 
-export type RouteParams = { acteId?: number; pjManquantes?: boolean }
+export type RouteParams = { acteId?: number; documentId?: number; pjManquantes?: boolean }
 
 export const route = $state<{ page: Page; params: RouteParams }>({ page: 'accueil', params: {} })
 
