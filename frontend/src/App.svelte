@@ -1,9 +1,11 @@
 <script lang="ts">
   // Structure de l'application : menu latéral, barre supérieure et page courante.
-  import { DatabaseZap, FilePlus2, Files, Info, LayoutDashboard, Moon, PenLine, Power, Settings, Sun } from '@lucide/svelte'
+  import { CalendarDays, CircleHelp, DatabaseBackup, DatabaseZap, FilePlus2, Files, FolderKanban, Info, LayoutDashboard, Moon, PenLine, Power, Settings, ShieldCheck, Sun } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { Api } from './lib/api'
   import logo from './assets/logo.svg'
+  import Apercu from './lib/components/Apercu.svelte'
+  import ConfirmDialog from './lib/components/ConfirmDialog.svelte'
   import Toasts from './lib/components/Toasts.svelte'
   import { navigate, route, setTheme, theme, type Page } from './lib/state.svelte'
   import About from './pages/About.svelte'
@@ -11,7 +13,12 @@
   import Acte from './pages/Acte.svelte'
   import Actes from './pages/Actes.svelte'
   import Ajout from './pages/Ajout.svelte'
+  import Aide from './pages/Aide.svelte'
+  import Dossiers from './pages/Dossiers.svelte'
   import Editeur from './pages/Editeur.svelte'
+  import Integrite from './pages/Integrite.svelte'
+  import Sauvegardes from './pages/Sauvegardes.svelte'
+  import Seances from './pages/Seances.svelte'
   import Parametres from './pages/Parametres.svelte'
   import Signatures from './pages/Signatures.svelte'
 
@@ -22,6 +29,8 @@
       items: [
         { page: 'accueil', label: 'Accueil', icon: LayoutDashboard },
         { page: 'actes', label: 'Actes', icon: Files },
+        { page: 'seances', label: 'Séances', icon: CalendarDays },
+        { page: 'dossiers', label: 'Dossiers', icon: FolderKanban },
         { page: 'ajout', label: 'Ajouter des actes', icon: FilePlus2 },
       ],
     },
@@ -29,7 +38,10 @@
       title: 'Outils',
       items: [
         { page: 'signatures', label: 'Signatures', icon: PenLine },
+        { page: 'sauvegardes', label: 'Sauvegardes', icon: DatabaseBackup },
+        { page: 'integrite', label: 'Contrôle du dossier', icon: ShieldCheck },
         { page: 'parametres', label: 'Paramètres', icon: Settings },
+        { page: 'aide', label: 'Aide', icon: CircleHelp },
         { page: 'apropos', label: 'À propos', icon: Info },
       ],
     },
@@ -43,6 +55,11 @@
     editeur: Editeur,
     signatures: Signatures,
     parametres: Parametres,
+    seances: Seances,
+    dossiers: Dossiers,
+    sauvegardes: Sauvegardes,
+    integrite: Integrite,
+    aide: Aide,
     apropos: About,
   }
   const CurrentPage = $derived(pages[route.page])
@@ -134,3 +151,5 @@
 </div>
 
 <Toasts />
+<Apercu />
+<ConfirmDialog />

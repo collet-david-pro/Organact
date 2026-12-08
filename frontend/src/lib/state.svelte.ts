@@ -1,8 +1,21 @@
 // État global de l'interface (runes Svelte 5) : navigation, notifications et thème.
 
-export type Page = 'accueil' | 'ajout' | 'actes' | 'acte' | 'editeur' | 'signatures' | 'parametres' | 'apropos'
+export type Page =
+  | 'accueil'
+  | 'ajout'
+  | 'actes'
+  | 'acte'
+  | 'seances'
+  | 'dossiers'
+  | 'editeur'
+  | 'signatures'
+  | 'sauvegardes'
+  | 'integrite'
+  | 'parametres'
+  | 'aide'
+  | 'apropos'
 
-export type RouteParams = { acteId?: number; documentId?: number; pjManquantes?: boolean; statut?: string }
+export type RouteParams = { acteId?: number; documentId?: number; dossierId?: number; pjManquantes?: boolean; statut?: string; aVerser?: boolean }
 
 export const route = $state<{ page: Page; params: RouteParams }>({ page: 'accueil', params: {} })
 
@@ -54,4 +67,34 @@ export function applyTheme() {
   const dark =
     theme.choice === 'dark' || (theme.choice === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
   document.documentElement.classList.toggle('dark', dark)
+}
+
+// Confirmation des actions sensibles (retrait, restauration…).
+export type ConfirmOptions = {
+  title: string
+  message: string
+  confirmLabel?: string
+  danger?: boolean
+  /** Mot à saisir pour confirmer (actions irréversibles). */
+  typeToConfirm?: string
+}
+export const confirmState = $state<{ open: boolean; options: ConfirmOptions | null }>({ open: false, options: null })
+let confirmResolve: ((ok: boolean) => void) | null = null
+
+export function confirm(options: ConfirmOptions): Promise<boolean> {
+  confirmState.options = options
+  confirmState.open = true
+  return new Promise((resolve) => (confirmResolve = resolve))
+}
+export function closeConfirm(ok: boolean) {
+  confirmState.open = false
+  confirmResolve?.(ok)
+  confirmResolve = null
+}
+
+// Aperçu d'un document (fenêtre ouverte depuis n'importe quelle page).
+export const apercu = $state<{ id: number; nom: string }>({ id: 0, nom: '' })
+export function ouvrirApercu(id: number, nom: string) {
+  apercu.id = id
+  apercu.nom = nom
 }

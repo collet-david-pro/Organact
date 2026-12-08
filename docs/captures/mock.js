@@ -64,7 +64,8 @@
       acte: {
         id: a.id, uai: UAI, annee: a.annee, numero: a.numero, emetteur: a.emetteur, transmissible: a.transmissible, objet: a.objet,
         seanceId: a.seanceNumero, remplace: a.remplace, pjAttendues: a.pjAttendues, statut: a.statut, afficheLe: a.afficheLe,
-        afficheMode: a.afficheLe ? 'affichage' : '', etatDemact: a.statut === 'affichable' ? 'Validé' : '',
+        afficheMode: a.afficheLe ? 'affichage' : '', etatDemact: a.statut === 'affichable' ? 'Validé' : '', verseLe: '',
+        notes: id === 1 ? 'Copie signée envoyée au prestataire le 15/11 ; original à classer au service intendance.' : '',
         deliberation: id === 1
           ? "Sur proposition du chef d'établissement, le conseil d'administration autorise la passation du contrat suivant :\n" + titres[1] + ', pour une durée de 4 ans à compter du 1er janvier 2027.'
           : '',
@@ -72,6 +73,7 @@
       categorie: a.categorie,
       seance: a.seanceNumero ? { numero: a.seanceNumero, reunieLe: a.seanceDate, presidence: 'Camille Martin' } : null,
       etablissement: 'COLLÈGE DES TILLEULS',
+      dossiers: id === 1 ? [{ id: 1, nom: 'Contrats de reprographie', description: '', nbActes: 2 }] : [],
       details: { vote: { Exprimes: 21, Pour: 20, Contre: 0, Abstentions: 1 }, champs: {} },
       documents: docs.length ? docs : [{ id: 900 + id, acteId: id, role: 'acte', libelle: 'Acte', ordre: 0, nom: `${a.annee}_${a.numero}_${UAI}.pdf`, infos: {} }],
       pjPresentes: a.pjPresentes,
@@ -79,9 +81,12 @@
     }
   }
 
+  const dossierActes = { 1: [1, 4], 2: [4, 5, 9] }
   const filtrer = (f) =>
     actes.filter(
       (a) =>
+        (!f.dossierId || (dossierActes[f.dossierId] || []).includes(a.id)) &&
+        (!f.seanceId || (a.annee === '2026-2027' && a.seanceNumero === f.seanceId)) &&
         (!f.annee || a.annee === f.annee) &&
         (!f.categorieId || cat(a.categorie) === f.categorieId) &&
         (!f.statut || (f.statut === 'a_confirmer' ? a.proposition : a.statut === f.statut)) &&
@@ -127,7 +132,23 @@
   const nb = (nom) => actes.filter((a) => a.categorie === nom).length
   const reponses = {
     GetAppInfo: { version: '0.1.0', stockage: 'C:\\Organact', erreur: '' },
-    GetTableauDeBord: { total: 142, pjManquantes: 2, aConfirmer: 2, aAfficher: 2, annees: ['2026-2027', '2025-2026', '2024-2025'] },
+    GetTableauDeBord: {
+      total: 142, pjManquantes: 2, aConfirmer: 2, aAfficher: 2, aVerser: 0, anomalies: 0,
+      derniereSauvegarde: new Date().toISOString().slice(0, 10), annees: ['2026-2027', '2025-2026', '2024-2025'],
+    },
+    ListeSeances: [
+      { id: 2, uai: UAI, annee: '2026-2027', emetteur: 'CA', numero: 2, reunieLe: '2026-11-12', presidence: 'Camille Martin', nbActes: 6, pvId: 0 },
+      { id: 1, uai: UAI, annee: '2026-2027', emetteur: 'CA', numero: 1, reunieLe: '2026-10-08', presidence: 'Camille Martin', nbActes: 4, pvId: 201 },
+      { id: 3, uai: UAI, annee: '2026-2027', emetteur: 'CP', numero: 1, reunieLe: '2026-09-24', presidence: 'Camille Martin', nbActes: 2, pvId: 0 },
+    ],
+    ListeDossiers: [
+      { id: 1, nom: 'Contrats de reprographie', description: 'Photocopieurs du collège et de la SEGPA', nbActes: 2 },
+      { id: 2, nom: 'Voyage à Rome 2027', description: 'Principe, financement, conventions avec le transporteur', nbActes: 3 },
+    ],
+    ListeCorbeille: [],
+    PropositionsReclassement: [],
+    GetIntegrite: { date: '2027-01-14 08:30', complet: false, fichiers: 412, duree: '6ms', anomalies: [] },
+    VerifierIntegrite: { date: '2027-01-14 08:30', complet: false, fichiers: 412, duree: '6ms', anomalies: [] },
     ListeActes: (f) => filtrer(f || {}),
     GetAnnees: ['2026-2027', '2025-2026'],
     GetCategories: categories,

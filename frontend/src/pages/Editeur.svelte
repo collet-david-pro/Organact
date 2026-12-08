@@ -6,7 +6,7 @@
   // indépendants du zoom). À l'enregistrement, PDF.js convertit ces
   // positions en coordonnées PDF (rotation et marges de la page comprises),
   // et pdf-lib dessine les éléments dans une copie du document.
-  import { AlertTriangle, ArrowLeft, Loader2, Minus, PenLine, Plus, Save, Trash2, Type } from '@lucide/svelte'
+  import { AlertTriangle, ArrowLeft, Loader2, Minus, PenLine, Plus, Save, Stamp, Trash2, Type } from '@lucide/svelte'
   import { PDFDocument, PDFSignature, StandardFonts, degrees, rgb, type PDFFont, type PDFImage } from 'pdf-lib'
   import { onDestroy, onMount, tick } from 'svelte'
   import { Api } from '../lib/api'
@@ -117,7 +117,7 @@
     img.onload = () => {
       const v = pages[pageCourante]
       const ratio = img.naturalWidth / img.naturalHeight
-      const w = 0.28
+      const w = s.type === 'tampon' ? 0.18 : 0.28
       const h = (w * v.largeur) / ratio / v.hauteur
       const id = nextId++
       elts.push({ id, page: pageCourante, kind: 'image', x: 0.62, y: Math.min(0.78, 1 - h - 0.04), w, h, signataire: s, ratio })
@@ -233,7 +233,7 @@
           // Coin inférieur gauche affiché, converti en coordonnées PDF.
           const [x, y] = vp.convertToPdfPoint(gauche, haut + h)
           page.drawImage(img, { x, y, width: w, height: h, rotate: degrees(rot) })
-          description.push(`signature de ${e.signataire.nom}`)
+          description.push(e.signataire.type === 'tampon' ? `tampon « ${e.signataire.nom} »` : `signature de ${e.signataire.nom}`)
         } else if (e.kind === 'texte' && e.texte) {
           const taille = e.taille ?? 11
           e.texte.split('\n').forEach((ligne, i) => {
@@ -258,6 +258,7 @@
   }
 
   function valide(s: store.Signataire): boolean {
+    if (s.type === 'tampon') return true
     const j = new Date().toISOString().slice(0, 10)
     return (!s.valideDu || s.valideDu <= j) && (!s.valideAu || s.valideAu >= j)
   }
@@ -284,11 +285,11 @@
 
     <div>
       <p class="label mb-2 flex items-center gap-1.5"><PenLine size={14} />Signatures</p>
-      {#if signataires.length === 0}
+      {#if signataires.filter((s) => s.type !== 'tampon').length === 0}
         <p class="text-[12.5px] text-muted">Aucune signature enregistrée. <button class="cursor-pointer text-primary underline" onclick={() => navigate('signatures')}>En ajouter</button></p>
       {/if}
       <div class="space-y-2">
-        {#each signataires as s (s.id)}
+        {#each signataires.filter((s) => s.type !== 'tampon') as s (s.id)}
           {@const ok = valide(s)}
           <button
             class="w-full cursor-pointer rounded-control border border-line p-2 text-left transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-50"
@@ -303,6 +304,20 @@
         {/each}
       </div>
     </div>
+
+    {#if signataires.some((s) => s.type === 'tampon')}
+      <div>
+        <p class="label mb-2 flex items-center gap-1.5"><Stamp size={14} />Tampons</p>
+        <div class="space-y-2">
+          {#each signataires.filter((s) => s.type === 'tampon') as s (s.id)}
+            <button class="w-full cursor-pointer rounded-control border border-line p-2 text-left transition-colors hover:border-primary" onclick={() => ajouterSignature(s)} title="Ajouter ce tampon sur la page courante">
+              <div class="damier mb-1.5 flex h-16 items-center justify-center rounded-[6px]"><img src={urlSignature(s.id)} alt="" class="max-h-14 max-w-full" /></div>
+              <p class="text-[12.5px] font-medium">{s.nom}</p>
+            </button>
+          {/each}
+        </div>
+      </div>
+    {/if}
 
     <div>
       <p class="label mb-2 flex items-center gap-1.5"><Type size={14} />Texte</p>

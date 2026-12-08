@@ -1,12 +1,12 @@
 <script lang="ts">
   // Paramètres : catégories (les dossiers suivent), règles de classement,
   // établissements, dossier de stockage et sauvegardes de la base.
-  import { ArrowDown, ArrowUp, Building2, DatabaseBackup, FlaskConical, FolderOpen, Plus, RotateCcw, Save, Tags, Trash2, Wand2 } from '@lucide/svelte'
+  import { ArrowDown, ArrowUp, Building2, DatabaseBackup, FlaskConical, FolderOpen, Loader2, Plus, RotateCcw, Save, Shuffle, Tags, Trash2, Wand2 } from '@lucide/svelte'
   import { Api } from '../lib/api'
   import Modal from '../lib/components/Modal.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { notify } from '../lib/state.svelte'
-  import { app, classement, store } from '../lib/wailsjs/go/models'
+  import { app, classement, ged, store } from '../lib/wailsjs/go/models'
 
   type Onglet = 'categories' | 'regles' | 'etablissements' | 'general'
   let onglet = $state<Onglet>('categories')
@@ -110,6 +110,32 @@
       return
     }
     essai = await Api.TesterClassement(essaiObjet, essaiDelib)
+  }
+
+  // Reclassement des actes déjà rangés selon les règles en vigueur.
+  let reclassementOuvert = $state(false)
+  let propositions = $state<(ged.Reclassement & { coche: boolean })[]>([])
+  let reclassementEnCours = $state(false)
+  async function ouvrirReclassement() {
+    try {
+      propositions = (await Api.PropositionsReclassement()).map((p) => ({ ...p, coche: true }))
+      reclassementOuvert = true
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+  }
+  async function reclasser() {
+    reclassementEnCours = true
+    try {
+      const n = await Api.Reclasser(propositions.filter((p) => p.coche).map((p) => p.acteId))
+      notify(`${n} acte(s) reclassé(s), dossiers déplacés`)
+      reclassementOuvert = false
+      await chargerCategories()
+    } catch (e) {
+      notify(String(e), 'error')
+    } finally {
+      reclassementEnCours = false
+    }
   }
 
   const sansRegle = $derived(categories.filter((c) => !c.protegee && !regles.some((r) => r.categorie === c.nom)))
@@ -249,7 +275,12 @@
         <button class="btn btn-ghost btn-sm" onclick={() => Api.RetablirRegles().then(chargerRegles).then(() => notify('Règles d’origine rétablies')).catch((e) => notify(String(e), 'error'))}>
           <RotateCcw size={14} />Rétablir les règles d'origine
         </button>
-        <button class="btn btn-primary" disabled={!reglesModifiees} onclick={enregistrerRegles}><Save size={16} />Enregistrer les règles</button>
+        <div class="flex gap-2">
+          <button class="btn btn-secondary" disabled={reglesModifiees} onclick={ouvrirReclassement} title="Appliquer les règles aux actes déjà rangés">
+            <Shuffle size={16} />Reclasser les actes existants…
+          </button>
+          <button class="btn btn-primary" disabled={!reglesModifiees} onclick={enregistrerRegles}><Save size={16} />Enregistrer les règles</button>
+        </div>
       </div>
     </div>
 
@@ -356,5 +387,34 @@
   {#snippet footer()}
     <button class="btn btn-secondary" onclick={() => (supOuvert = false)}>Annuler</button>
     <button class="btn btn-danger" disabled={occupe} onclick={() => { supOuvert = false; void action(() => Api.SupprimerCategorie(aSupprimer!.id, cible), 'Catégorie supprimée') }}>Supprimer</button>
+  {/snippet}
+</Modal>
+
+<Modal bind:open={reclassementOuvert} title="Reclasser les actes existants" subtitle="Actes que les règles actuelles rangeraient dans une autre catégorie." size="lg">
+  {#if propositions.length === 0}
+    <p class="text-[13px]">Tous les actes sont déjà dans la catégorie que proposent les règles.</p>
+  {:else}
+    <table class="table w-full text-[13px]">
+      <thead><tr><th class="w-8"></th><th>Acte</th><th>Catégorie actuelle</th><th>Proposée</th></tr></thead>
+      <tbody>
+        {#each propositions as p (p.acteId)}
+          <tr>
+            <td><input type="checkbox" bind:checked={p.coche} /></td>
+            <td><p class="font-medium">n° {p.numero} · {p.annee}</p><p class="text-[12px] text-muted">{p.titre}</p></td>
+            <td class="text-muted">{p.actuelle}</td>
+            <td><p class="font-medium">{p.proposee}</p><p class="text-[11.5px] text-muted">{p.raison}</p></td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    <p class="hint mt-3">Les dossiers des actes cochés seront déplacés. Fermez les documents ouverts avant de continuer.</p>
+  {/if}
+  {#snippet footer()}
+    <button class="btn btn-secondary" onclick={() => (reclassementOuvert = false)}>Fermer</button>
+    {#if propositions.length}
+      <button class="btn btn-primary" disabled={reclassementEnCours || !propositions.some((p) => p.coche)} onclick={reclasser}>
+        {#if reclassementEnCours}<Loader2 size={16} class="animate-spin" />{:else}<Shuffle size={16} />{/if}Reclasser {propositions.filter((p) => p.coche).length} acte(s)
+      </button>
+    {/if}
   {/snippet}
 </Modal>

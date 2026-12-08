@@ -2,12 +2,14 @@
   // Liste des actes : filtres (année, catégorie, statut, pièces jointes
   // manquantes), recherche dans le texte de tous les documents, et actions
   // de suivi sur une sélection d'actes.
-  import { Check, FilePlus2, Files, Lightbulb, Megaphone, Paperclip, Search } from '@lucide/svelte'
+  import { Archive, BookText, Check, FilePlus2, Files, FolderPlus, Lightbulb, Megaphone, Paperclip, Search } from '@lucide/svelte'
   import { Api, badgesStatut, dateFr, emetteurs, statuts, type ActeResume, type Categorie } from '../lib/api'
   import AffichageDialog from '../lib/components/AffichageDialog.svelte'
   import EmptyState from '../lib/components/EmptyState.svelte'
+  import Modal from '../lib/components/Modal.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { navigate, notify, route } from '../lib/state.svelte'
+  import { store } from '../lib/wailsjs/go/models'
 
   let actes = $state<ActeResume[]>([])
   let annees = $state<string[]>([])
@@ -17,7 +19,7 @@
 
   let annee = $state('')
   let categorieId = $state(0)
-  let statut = $state(route.params.statut ?? '')
+  let statut = $state(route.params.aVerser ? 'a_verser' : (route.params.statut ?? ''))
   let texte = $state('')
   let pjManquantes = $state(route.params.pjManquantes ?? false)
 
@@ -31,7 +33,8 @@
 
   let timer: ReturnType<typeof setTimeout>
   $effect(() => {
-    const f = { annee, categorieId, statut, texte, pjManquantes }
+    const aVerser = statut === 'a_verser'
+    const f = { annee, categorieId, statut: aVerser ? '' : statut, texte, pjManquantes, seanceId: 0, dossierId: 0, aVerser }
     void version
     clearTimeout(timer)
     timer = setTimeout(() => {
@@ -67,6 +70,57 @@
     }
   }
 
+  // Registre des actes affichés (filtres en cours).
+  let exportEnCours = $state(false)
+  async function registre() {
+    exportEnCours = true
+    try {
+      const aVerser = statut === 'a_verser'
+      const titre = 'Registre des actes' + (annee ? ' ' + annee : '')
+      const e = await Api.ExporterRegistre({ annee, categorieId, statut: aVerser ? '' : statut, texte, pjManquantes, seanceId: 0, dossierId: 0, aVerser }, titre)
+      notify(`Registre enregistré dans Exports : ${e.pdf} et ${e.csv} (Excel)`)
+    } catch (e) {
+      notify(String(e), 'error')
+    } finally {
+      exportEnCours = false
+    }
+  }
+
+  // Ajout de la sélection à un dossier thématique.
+  let dossierOuvert = $state(false)
+  let dossiers = $state<store.Dossier[]>([])
+  let dossierChoisi = $state('')
+  let nouveauDossier = $state('')
+  async function ouvrirDossiers() {
+    dossiers = await Api.ListeDossiers()
+    dossierChoisi = dossiers.length ? String(dossiers[0].id) : 'nouveau'
+    dossierOuvert = true
+  }
+  async function ajouterAuDossier() {
+    try {
+      let id = Number(dossierChoisi)
+      if (dossierChoisi === 'nouveau') id = await Api.CreerDossier(nouveauDossier, '')
+      for (const acte of selection) await Api.AjouterActeDossier(id, acte)
+      notify(`${selection.size} acte(s) ajouté(s) au dossier`)
+      dossierOuvert = false
+      nouveauDossier = ''
+      selection = new Set()
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+  }
+
+  async function verser() {
+    try {
+      await Api.MarquerVerses([...selection], new Date().toISOString().slice(0, 10))
+      notify(`${selection.size} acte(s) marqué(s) versé(s) aux archives`)
+      selection = new Set()
+      version++
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+  }
+
   async function confirmerPropositions() {
     const parStatut = new Map<string, number[]>()
     for (const a of propositionsSelection) parStatut.set(a.proposition, [...(parStatut.get(a.proposition) ?? []), a.id])
@@ -76,6 +130,7 @@
 
 <PageHeader title="Actes" subtitle={charge ? `${actes.length} acte(s)${filtre ? ' correspondant aux filtres' : ''}` : ''}>
   {#snippet actions()}
+    <button class="btn btn-secondary" disabled={exportEnCours || actes.length === 0} onclick={registre} title="Registre des actes de la liste, en PDF et pour Excel"><BookText size={16} />Registre</button>
     <button class="btn btn-primary" onclick={() => navigate('ajout')}><FilePlus2 size={16} />Ajouter des actes</button>
   {/snippet}
 </PageHeader>
@@ -96,6 +151,7 @@
   <select class="input w-44" bind:value={statut}>
     <option value="">Tous les statuts</option>
     <option value="a_confirmer">À confirmer</option>
+    <option value="a_verser">À verser aux archives</option>
     {#each Object.entries(statuts) as [v, l]}<option value={v}>{l}</option>{/each}
   </select>
   <label class="flex h-9 cursor-pointer items-center gap-2 rounded-control border border-line bg-surface px-3 text-[13px]">
@@ -109,6 +165,10 @@
     <div class="flex-1"></div>
     {#if propositionsSelection.length}
       <button class="btn btn-secondary btn-sm" onclick={confirmerPropositions}><Lightbulb size={14} />Confirmer les propositions ({propositionsSelection.length})</button>
+    {/if}
+    <button class="btn btn-secondary btn-sm" onclick={ouvrirDossiers}><FolderPlus size={14} />Dossier…</button>
+    {#if statut === 'a_verser'}
+      <button class="btn btn-secondary btn-sm" onclick={verser}><Archive size={14} />Versés aux archives</button>
     {/if}
     <button class="btn btn-secondary btn-sm" onclick={() => appliquer('affichable')}><Check size={14} />Affichables</button>
     <button class="btn btn-primary btn-sm" onclick={() => (affichageOuvert = true)}><Megaphone size={14} />Marquer affichés…</button>
@@ -176,3 +236,19 @@
 {/if}
 
 <AffichageDialog bind:open={affichageOuvert} nombre={selection.size} onvalider={(date, mode) => appliquer('affiche', [...selection], date, mode)} />
+
+<Modal bind:open={dossierOuvert} title="Ajouter à un dossier" subtitle={`${selection.size} acte(s) sélectionné(s)`} size="sm">
+  <div class="space-y-3">
+    <select class="input" bind:value={dossierChoisi}>
+      {#each dossiers as d}<option value={String(d.id)}>{d.nom}</option>{/each}
+      <option value="nouveau">Nouveau dossier…</option>
+    </select>
+    {#if dossierChoisi === 'nouveau'}
+      <input class="input" placeholder="Nom du dossier, par exemple « Voyage à Rome 2027 »" bind:value={nouveauDossier} />
+    {/if}
+  </div>
+  {#snippet footer()}
+    <button class="btn btn-secondary" onclick={() => (dossierOuvert = false)}>Annuler</button>
+    <button class="btn btn-primary" disabled={dossierChoisi === 'nouveau' && !nouveauDossier.trim()} onclick={ajouterAuDossier}>Ajouter</button>
+  {/snippet}
+</Modal>

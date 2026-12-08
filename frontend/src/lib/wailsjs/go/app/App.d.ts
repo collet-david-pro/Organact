@@ -6,6 +6,8 @@ import {classement} from '../models';
 import {store} from '../models';
 import {context} from '../models';
 
+export function AjouterActeDossier(arg1:number,arg2:number):Promise<void>;
+
 export function AjouterCategorie(arg1:string):Promise<void>;
 
 export function AjouterPiecesJointes(arg1:number,arg2:Array<string>):Promise<Array<ged.Resultat>>;
@@ -18,7 +20,13 @@ export function ChangerCategorie(arg1:number,arg2:string):Promise<void>;
 
 export function ChangerStatut(arg1:ged.ChangeStatut):Promise<void>;
 
+export function ChoisirArchive():Promise<string>;
+
+export function ChoisirDestinationSauvegarde():Promise<string>;
+
 export function ChoisirDossier():Promise<string>;
+
+export function ChoisirFichier(arg1:string):Promise<string>;
 
 export function ChoisirFichiers():Promise<Array<string>>;
 
@@ -30,11 +38,15 @@ export function CombinerActe(arg1:number,arg2:Array<number>,arg3:boolean):Promis
 
 export function ConvertirDocument(arg1:number):Promise<number>;
 
+export function CreerDossier(arg1:string,arg2:string):Promise<number>;
+
 export function DefinirMotDePasse(arg1:string,arg2:string):Promise<void>;
 
 export function EnregistrerCopieModifiee(arg1:number,arg2:string,arg3:string):Promise<number>;
 
 export function EnregistrerRegles(arg1:Array<classement.Regle>):Promise<void>;
+
+export function ExporterRegistre(arg1:store.FiltreActes,arg2:string):Promise<app.Export>;
 
 export function FicheActe(arg1:number):Promise<app.Fiche>;
 
@@ -48,6 +60,8 @@ export function GetCategoriesDetail():Promise<Array<app.CategorieDetail>>;
 
 export function GetEtablissements():Promise<Array<store.Etablissement>>;
 
+export function GetIntegrite():Promise<ged.RapportIntegrite>;
+
 export function GetMoteurConversion():Promise<string>;
 
 export function GetReglesClassement():Promise<classement.Config>;
@@ -58,13 +72,31 @@ export function Importer(arg1:Array<ged.Demande>):Promise<Array<ged.Resultat>>;
 
 export function ImporterExportCSV(arg1:string):Promise<ged.RapportExport>;
 
+export function ImporterSauvegarde(arg1:string):Promise<ged.RapportImport>;
+
+export function JoindrePV(arg1:number,arg2:string):Promise<void>;
+
+export function LireSauvegarde(arg1:string):Promise<ged.ManifesteSauvegarde>;
+
 export function ListeActes(arg1:store.FiltreActes):Promise<Array<store.ActeResume>>;
+
+export function ListeCorbeille():Promise<Array<store.ElementCorbeille>>;
+
+export function ListeDossiers():Promise<Array<store.Dossier>>;
 
 export function ListeSauvegardes():Promise<Array<app.Sauvegarde>>;
 
+export function ListeSeances(arg1:string):Promise<Array<store.SeanceResume>>;
+
 export function ListeSignataires():Promise<Array<store.Signataire>>;
 
+export function MarquerVerses(arg1:Array<number>,arg2:string):Promise<void>;
+
+export function ModifierDossier(arg1:number,arg2:string,arg3:string):Promise<void>;
+
 export function ModifierEtablissement(arg1:store.Etablissement):Promise<void>;
+
+export function ModifierNotes(arg1:number,arg2:string):Promise<void>;
 
 export function MontrerDocument(arg1:number):Promise<void>;
 
@@ -74,15 +106,41 @@ export function OuvrirDocument(arg1:number):Promise<void>;
 
 export function OuvrirDossierActe(arg1:number):Promise<void>;
 
+export function OuvrirDossierExports():Promise<void>;
+
 export function OuvrirDossierSauvegardes():Promise<void>;
 
 export function OuvrirDossierStockage():Promise<void>;
 
+export function OuvrirExport(arg1:string):Promise<void>;
+
+export function PDFDossier(arg1:number):Promise<string>;
+
+export function PDFSeance(arg1:number):Promise<string>;
+
+export function PropositionsReclassement():Promise<Array<ged.Reclassement>>;
+
 export function Quit():Promise<void>;
+
+export function Reclasser(arg1:Array<number>):Promise<number>;
+
+export function RemplacerPieceJointe(arg1:number,arg2:number,arg3:string):Promise<ged.Resultat>;
 
 export function RenommerCategorie(arg1:number,arg2:string):Promise<void>;
 
+export function Reparer(arg1:ged.Anomalie,arg2:string):Promise<ged.RapportIntegrite>;
+
+export function RestaurerCorbeille(arg1:number):Promise<void>;
+
+export function RestaurerSauvegarde(arg1:string):Promise<void>;
+
 export function RetablirRegles():Promise<void>;
+
+export function RetirerActeDossier(arg1:number,arg2:number):Promise<void>;
+
+export function RetirerDocument(arg1:number,arg2:number):Promise<void>;
+
+export function SauvegardeComplete(arg1:string):Promise<ged.ManifesteSauvegarde>;
 
 export function SauvegarderBase():Promise<string>;
 
@@ -94,6 +152,12 @@ export function Startup(arg1:context.Context):Promise<void>;
 
 export function SupprimerCategorie(arg1:number,arg2:number):Promise<void>;
 
+export function SupprimerDossier(arg1:number):Promise<void>;
+
 export function SupprimerSignataire(arg1:string,arg2:number):Promise<void>;
 
 export function TesterClassement(arg1:string,arg2:string):Promise<classement.Resultat>;
+
+export function VerifierIntegrite(arg1:boolean):Promise<ged.RapportIntegrite>;
+
+export function ViderCorbeille():Promise<void>;

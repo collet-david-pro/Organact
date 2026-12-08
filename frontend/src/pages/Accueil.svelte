@@ -1,7 +1,7 @@
 <script lang="ts">
   // Accueil : chiffres clés, actes à afficher, derniers actes rangés et
   // répartition par catégorie.
-  import { ChevronRight, FilePlus2, Files, FolderKanban, Lightbulb, Megaphone, Paperclip } from '@lucide/svelte'
+  import { Archive, ChevronRight, DatabaseBackup, FilePlus2, Files, FolderKanban, Lightbulb, Megaphone, Paperclip, ShieldAlert } from '@lucide/svelte'
   import { Api, dateFr, filtreVide, type ActeResume, type TableauDeBord } from '../lib/api'
   import AffichageDialog from '../lib/components/AffichageDialog.svelte'
   import EmptyState from '../lib/components/EmptyState.svelte'
@@ -15,11 +15,15 @@
   async function charger() {
     try {
       ;[t, actes] = await Promise.all([Api.GetTableauDeBord(), Api.ListeActes(filtreVide())])
+      // Le contrôle d'intégrité du démarrage tourne en arrière-plan.
+      if (t.anomalies < 0) setTimeout(() => Api.GetTableauDeBord().then((r) => (t = r)), 2000)
     } catch (e) {
       notify(String(e), 'error')
     }
   }
   void charger()
+
+  const joursSauvegarde = $derived(t?.derniereSauvegarde ? Math.floor((Date.now() - new Date(t.derniereSauvegarde).getTime()) / 86400000) : -1)
 
   const aAfficher = $derived(actes.filter((a) => a.statut === 'affichable'))
   const derniers = $derived(actes.slice(0, 6))
@@ -55,6 +59,21 @@
     </EmptyState>
   </div>
 {:else if t}
+  {#if t.anomalies > 0}
+    <button class="alert alert-warning mb-3 flex w-full cursor-pointer items-center gap-2 text-left text-[13px]" onclick={() => navigate('integrite')}>
+      <ShieldAlert size={16} class="shrink-0" /><span class="flex-1">{t.anomalies} écart(s) entre ce qu'Organ'act a rangé et le dossier Actes (fichiers modifiés hors du logiciel).</span><span class="font-medium">Voir</span>
+    </button>
+  {/if}
+  {#if joursSauvegarde < 0 || joursSauvegarde > 30}
+    <button class="alert alert-info mb-3 flex w-full cursor-pointer items-center gap-2 text-left text-[13px]" onclick={() => navigate('sauvegardes')}>
+      <DatabaseBackup size={16} class="shrink-0" /><span class="flex-1">{joursSauvegarde < 0 ? "Aucune sauvegarde complète n'a encore été faite." : `Dernière sauvegarde complète il y a ${joursSauvegarde} jours.`} Pensez à en faire une sur une clé USB ou un serveur.</span><span class="font-medium">Sauvegarder</span>
+    </button>
+  {/if}
+  {#if t.aVerser > 0}
+    <button class="alert alert-info mb-3 flex w-full cursor-pointer items-center gap-2 text-left text-[13px]" onclick={() => navigate('actes', { aVerser: true })}>
+      <Archive size={16} class="shrink-0" /><span class="flex-1">{t.aVerser} acte(s) ont dépassé leur durée de conservation (10 ans) : à verser aux archives départementales.</span><span class="font-medium">Voir</span>
+    </button>
+  {/if}
   <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
     <button class="card cursor-pointer p-5 text-left hover:border-primary/40" onclick={() => navigate('actes')}>
       <p class="flex items-center gap-2 text-[12.5px] text-muted"><Files size={15} />Actes rangés</p>

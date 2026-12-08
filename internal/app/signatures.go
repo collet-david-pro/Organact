@@ -56,6 +56,7 @@ type NouveauSignataire struct {
 	Image    string `json:"image"` // chemin du PNG choisi
 	ValideDu string `json:"valideDu"`
 	ValideAu string `json:"valideAu"`
+	Type     string `json:"type"` // « signature » ou « tampon »
 }
 
 // AjouterSignataire enregistre une signature (mot de passe exigé). Renvoie
@@ -87,7 +88,7 @@ func (a *App) AjouterSignataire(motDePasse string, n NouveauSignataire) (string,
 		avertissement = "L'image n'a pas de fond transparent : le fond blanc masquera le document sous la signature."
 	}
 
-	s := &store.Signataire{Nom: n.Nom, Fonction: n.Fonction, ValideDu: n.ValideDu, ValideAu: n.ValideAu}
+	s := &store.Signataire{Nom: n.Nom, Fonction: n.Fonction, ValideDu: n.ValideDu, ValideAu: n.ValideAu, Type: n.Type}
 	err = a.st.Tx(func(q store.Q) error {
 		if err := store.InsertSignataire(q, s); err != nil {
 			return err

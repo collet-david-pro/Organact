@@ -41,6 +41,7 @@ type App struct {
 	ged        *ged.GED
 	erreur     string // erreur d'ouverture de la base, affichée par l'interface
 	conv       conversion.Convertisseur
+	integrite  *ged.RapportIntegrite // dernier contrôle d'intégrité
 }
 
 // New crée le service. baseDir est le dossier de stockage.
@@ -55,7 +56,9 @@ func (a *App) Startup(ctx context.Context) {
 	if err := a.ouvrir(); err != nil {
 		a.erreur = err.Error()
 		log.Printf("Ouverture de la base impossible : %v", err)
+		return
 	}
+	go a.controleDemarrage()
 }
 
 func (a *App) ouvrir() error {

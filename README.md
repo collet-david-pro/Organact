@@ -37,8 +37,10 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 - **Pièces jointes réclamées** : le nombre annoncé dans l'acte est suivi, les actes incomplets sont signalés.
 - **Signature des contrats** : signatures enregistrées en image, posées à la souris ; l'original n'est jamais modifié.
 - **Dossier complet en un clic** : l'acte et ses pièces dans un seul PDF, avec page de garde et sommaire.
-- **Suivi de l'affichage** : importé, affichable, affiché, avec des propositions tirées des documents.
-- **Tout se retrouve** : recherche dans le texte de tous les documents, sans limite de résultats.
+- **Séances et dossiers** : tous les actes d'une séance du conseil d'administration, ou d'un dossier thématique (« Voyage à Rome »), réunis en un seul PDF.
+- **Suivi de l'affichage et de la conservation** : importé, affichable, affiché ; actes à verser aux archives après dix ans.
+- **Tout se retrouve** : recherche dans le texte de tous les documents et dans les notes, sans limite de résultats ; aperçu sans quitter le logiciel.
+- **Sauvegarde complète en un fichier** : à garder sur une clé USB, à restaurer sur un autre poste, ou pour importer les actes d'un autre établissement.
 - **Hors ligne et sans installation** : un seul fichier `.exe` ; aucune donnée ne quitte le poste.
 
 ### En détail
@@ -48,11 +50,14 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 | **Documents reconnus** | Actes du conseil d'administration, de la commission permanente et du chef d'établissement (rectificatifs compris), récépissés de transmission, accusés de réception, bordereaux d'instruction avec décision et observations, export CSV de Dém'Act |
 | **Ajout** | Plusieurs PDF ou un dossier entier d'un coup, tableau récapitulatif avant enregistrement, doublons écartés, documents de suivi rattachés automatiquement à leur acte (ou mis en attente) |
 | **Rangement** | `Actes/année/catégorie/numéro - titre/`, copies en lecture seule, originaux intacts, catégories et règles de classement modifiables, plusieurs établissements possibles (cité scolaire) |
-| **Pièces jointes** | Tout format conservé ; documents Word convertis en PDF quand Microsoft Word ou LibreOffice est installé |
-| **PDF** | Affichage, signature et texte libre (copie « signée » à côté de l'original), PDF combiné avec page de garde, sommaire et signets |
-| **Suivi** | Statuts importé, affichable, affiché (date et mode : affichage, publication, notification) ou classé sans suite ; actions sur plusieurs actes à la fois |
-| **Données** | Base locale sauvegardée à chaque ouverture, fichier `acte.json` dans chaque dossier, verrou contre l'ouverture simultanée sur deux postes |
-| **Confort** | Mode clair ou sombre, accueil avec ce qui reste à faire, glisser-déposer depuis l'Explorateur |
+| **Pièces jointes** | Tout format conservé ; documents Word convertis en PDF quand Microsoft Word ou LibreOffice est installé ; pièce commune à plusieurs actes rangée une seule fois ; remplacement, retrait vers une corbeille restaurable |
+| **PDF** | Aperçu intégré, signature, tampon de l'établissement et texte libre (copie « signée » à côté de l'original), PDF combiné d'un acte, d'une séance ou d'un dossier, avec page de garde, sommaire et signets |
+| **Séances** | Actes de chaque séance du CA et de la commission permanente, procès-verbal joint, PDF de la séance entière |
+| **Dossiers** | Regroupement d'actes autour d'un sujet, quelles que soient leur catégorie et leur année |
+| **Suivi** | Statuts importé, affichable, affiché (date et mode : affichage, publication, notification) ou classé sans suite ; notes libres ; durée de conservation de dix ans et versement aux archives |
+| **Registre** | Liste des actes (année, séance, filtres) en PDF et pour Excel |
+| **Données** | Base locale sauvegardée à chaque ouverture, sauvegarde complète en ZIP (restauration, import d'un autre établissement), contrôle des fichiers modifiés hors du logiciel, fichier `acte.json` dans chaque dossier |
+| **Confort** | Mode clair ou sombre, accueil avec ce qui reste à faire, glisser-déposer depuis l'Explorateur, aide intégrée |
 
 <!-- /hub:fonctionnalites -->
 
@@ -66,18 +71,24 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
     <td align="center"><img src="docs/images/app-signature.png" alt="Signature d'un contrat : la signature est posée dans le cadre prévu"><br><sub>Signature d'un contrat</sub></td>
   </tr>
   <tr>
+    <td align="center"><img src="docs/images/app-seances.png" alt="Séances du conseil d'administration avec leurs actes et le PDF de la séance"><br><sub>Séances</sub></td>
+    <td align="center"><img src="docs/images/app-dossiers.png" alt="Dossier thématique regroupant les actes d'un voyage scolaire"><br><sub>Dossiers thématiques</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/app-apercu.png" alt="Aperçu d'un contrat sans quitter le logiciel"><br><sub>Aperçu intégré</sub></td>
     <td align="center"><img src="docs/images/app-pdf-combine.png" alt="Choix des documents et de leur ordre pour le PDF combiné"><br><sub>PDF combiné</sub></td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/images/app-parametres.png" alt="Règles de classement par mots-clés, avec essai en direct"><br><sub>Règles de classement</sub></td>
+    <td align="center"><img src="docs/images/app-actes-sombre.png" alt="Liste des actes affichée en mode sombre"><br><sub>Mode sombre</sub></td>
   </tr>
 </table>
-
-<p align="center"><img src="docs/images/app-actes-sombre.png" alt="Liste des actes affichée en mode sombre"><br><sub>Mode sombre</sub></p>
 
 > **Note :** les captures montrent un établissement et des actes fictifs.
 
 ---
 
-## 🚀 Prise en main en 6 étapes
+## 🚀 Prise en main en 7 étapes
 
 ### 1. Installer
 
@@ -104,19 +115,23 @@ L'accueil indique les actes incomplets. Ouvrez un acte et glissez ses pièces jo
 
 Dans **Signatures**, définissez un mot de passe puis enregistrez les signatures (image PNG à fond transparent) du chef d'établissement et des délégataires. Sur la fiche d'un acte, l'icône crayon d'un PDF ouvre l'éditeur : cliquez sur une signature, glissez-la à sa place, ajoutez la date, puis **Enregistrer une copie**.
 
-### 5. Produire le dossier complet
+### 5. Produire les PDF
 
-Sur la fiche d'un acte, **PDF combiné** réunit l'acte et ses pièces dans l'ordre choisi, avec une page de garde. Le PDF est rangé dans le dossier de l'acte et s'ouvre aussitôt.
+Sur la fiche d'un acte, **PDF combiné** réunit l'acte et ses pièces dans l'ordre choisi, avec une page de garde. La page **Séances** produit le PDF d'une séance entière (procès-verbal compris), la page **Dossiers** celui d'un dossier thématique, et le bouton **Registre** de la liste des actes le registre en PDF et pour Excel.
 
 ### 6. Suivre l'affichage
 
-Quand un acte apparaît dans les « Actes affichables » de Dém'Act, marquez-le **affichable**, puis **affiché** avec la date et le mode. L'accueil rappelle les actes qui restent à afficher.
+Quand un acte apparaît dans les « Actes affichables » de Dém'Act, marquez-le **affichable**, puis **affiché** avec la date et le mode. L'accueil rappelle les actes qui restent à afficher, et ceux à verser aux archives départementales après dix ans.
+
+### 7. Sauvegarder
+
+La page **Sauvegardes** crée une archive complète (base, documents, signatures) à garder sur une clé USB ou un serveur. La même archive sert à changer de poste (**Restaurer**) ou à ajouter les actes d'un autre établissement d'une cité scolaire (**Importer**). L'accueil rappelle de sauvegarder quand la dernière sauvegarde date de plus d'un mois.
 
 ---
 
 ## 🔒 Confidentialité
 
-Organ'act ne se connecte jamais à internet et n'envoie aucune donnée. Les documents restent dans le dossier choisi, sur le poste. Les fichiers d'origine ne sont jamais modifiés : le logiciel en range une copie.
+Organ'act ne se connecte jamais à internet et n'envoie aucune donnée. Les documents restent dans le dossier choisi, sur le poste. Les fichiers d'origine ne sont jamais modifiés : le logiciel en range une copie. Si un fichier est modifié, déplacé ou supprimé dans l'Explorateur, la page **Contrôle du dossier** le signale et propose une réparation.
 
 ## 🛠️ Stack technique
 
@@ -138,12 +153,6 @@ Organ'act ne se connecte jamais à internet et n'envoie aucune donnée. Les docu
 Conçu et codé par Claude (Claude Code). David a défini le besoin du secrétariat de direction, fourni des documents réels pour les essais, testé et validé chaque étape.
 
 <!-- /hub:ia -->
-
-## 🗺️ Feuille de route
-
-- PDF combiné d'une séance entière du conseil d'administration.
-- Contrôle d'intégrité du dossier (fichiers modifiés ou supprimés en dehors du logiciel).
-- Sauvegarde complète en un fichier.
 
 <details>
 <summary><strong>Développement</strong></summary>

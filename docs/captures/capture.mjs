@@ -147,6 +147,12 @@ await page.click('button:has-text("PDF combiné")')
 await photo(page, 'app-pdf-combine.png')
 await page.keyboard.press('Escape')
 
+await page.click('button[title="Aperçu"]:has-text("Contrat de maintenance")')
+await page.waitForSelector('canvas')
+await page.waitForTimeout(1200)
+await photo(page, 'app-apercu.png')
+await page.keyboard.press('Escape')
+
 await page.click('tr:has-text("Contrat de maintenance") button[title^="Signer"]')
 await page.waitForSelector('canvas')
 await page.waitForTimeout(1200)
@@ -169,6 +175,14 @@ await deplacer('div.relative.mx-auto div.cursor-move:has(img)', 0.115, 0.6)
 await deplacer('div.relative.mx-auto div.cursor-move.whitespace-pre', 0.115, 0.675)
 await page.click('div.relative.mx-auto div.cursor-move:has(img)')
 await photo(page, 'app-signature.png')
+
+await menu(page, 'Séances')
+await page.click("text=Conseil d'administration · séance n° 2")
+await photo(page, 'app-seances.png')
+
+await menu(page, 'Dossiers')
+await page.click('button:has-text("Voyage à Rome 2027")')
+await photo(page, 'app-dossiers.png')
 
 await menu(page, 'Ajouter des actes')
 await page.click('button:has-text("Choisir des fichiers")')

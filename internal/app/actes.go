@@ -70,7 +70,12 @@ type TableauDeBord struct {
 	PJManquantes int      `json:"pjManquantes"`
 	AConfirmer   int      `json:"aConfirmer"` // statut proposé, non confirmé
 	AAfficher    int      `json:"aAfficher"`  // affichables pas encore affichés
+	AVerser      int      `json:"aVerser"`    // durée de conservation écoulée
 	Annees       []string `json:"annees"`
+	// DerniereSauvegarde : date de la dernière sauvegarde complète ("" : jamais).
+	DerniereSauvegarde string `json:"derniereSauvegarde"`
+	// Anomalies : écarts relevés par le dernier contrôle d'intégrité (-1 : pas encore contrôlé).
+	Anomalies int `json:"anomalies"`
 }
 
 // GetTableauDeBord renvoie les chiffres de l'accueil.
@@ -93,6 +98,14 @@ func (a *App) GetTableauDeBord() (*TableauDeBord, error) {
 		if r.Statut == store.StatutAffichable {
 			t.AAfficher++
 		}
+	}
+	if l, err := store.ListeActes(a.st.DB(), store.FiltreActes{AVerser: true}); err == nil {
+		t.AVerser = len(l)
+	}
+	t.DerniereSauvegarde = a.ged.DerniereSauvegardeComplete()
+	t.Anomalies = -1
+	if r := a.GetIntegrite(); r != nil {
+		t.Anomalies = len(r.Anomalies)
 	}
 	t.Annees, err = store.Annees(a.st.DB())
 	return t, err
@@ -124,6 +137,7 @@ type Fiche struct {
 	Documents     []DocumentFiche  `json:"documents"`
 	PJPresentes   int              `json:"pjPresentes"`
 	Proposition   *ged.Proposition `json:"proposition"`
+	Dossiers      []store.Dossier  `json:"dossiers"`
 }
 
 // DocumentFiche est un document de la fiche, avec ses détails décodés
@@ -177,6 +191,7 @@ func (a *App) FicheActe(id int64) (*Fiche, error) {
 		}
 	}
 	f.Proposition = ged.Proposer(acte, docs)
+	f.Dossiers, _ = store.DossiersActe(q, id)
 	return f, nil
 }
 

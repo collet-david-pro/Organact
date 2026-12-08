@@ -29,6 +29,7 @@
   let valideDu = $state('')
   let valideAu = $state('')
   let mdpAjout = $state('')
+  let type = $state<'signature' | 'tampon'>('signature')
 
   // Suppression
   let aSupprimer = $state<store.Signataire | null>(null)
@@ -66,11 +67,12 @@
 
   async function ajouter() {
     try {
-      const avertissement = await Api.AjouterSignataire(mdpAjout, { nom, fonction, image, valideDu, valideAu })
-      notify(`Signature de ${nom} enregistrée`)
+      const avertissement = await Api.AjouterSignataire(mdpAjout, { nom, fonction, image, valideDu: type === 'tampon' ? '' : valideDu, valideAu: type === 'tampon' ? '' : valideAu, type })
+      notify(type === 'tampon' ? `Tampon « ${nom} » enregistré` : `Signature de ${nom} enregistrée`)
       if (avertissement) notify(avertissement, 'info')
       ajoutOuvert = false
       nom = fonction = image = valideDu = valideAu = mdpAjout = ''
+      type = 'signature'
       await charger()
     } catch (e) {
       notify(String(e), 'error')
@@ -121,7 +123,7 @@
         </div>
         <div class="flex items-start justify-between gap-2">
           <div>
-            <p class="font-semibold">{s.nom}</p>
+            <p class="font-semibold">{s.nom} {#if s.type === 'tampon'}<span class="badge badge-info">tampon</span>{/if}</p>
             <p class="text-[12.5px] text-muted">{s.fonction}</p>
             {#if s.valideDu || s.valideAu}
               <p class="mt-1 text-[12px]">Délégation {s.valideDu ? `du ${dateFr(s.valideDu)}` : ''} {s.valideAu ? `au ${dateFr(s.valideAu)}` : ''}</p>
@@ -146,16 +148,21 @@
   {/snippet}
 </Modal>
 
-<Modal bind:open={ajoutOuvert} title="Ajouter une signature" size="md">
+<Modal bind:open={ajoutOuvert} title="Ajouter une signature ou un tampon" size="md">
   <div class="space-y-3">
+    <div class="segmented">
+      <button aria-pressed={type === 'signature'} onclick={() => (type = 'signature')}>Signature</button>
+      <button aria-pressed={type === 'tampon'} onclick={() => (type = 'tampon')}>Tampon de l'établissement</button>
+    </div>
     <div class="grid grid-cols-2 gap-3">
-      <div><label class="label" for="nom">Nom</label><input id="nom" class="input" bind:value={nom} placeholder="Prénom Nom" /></div>
-      <div><label class="label" for="fonction">Fonction</label><input id="fonction" class="input" bind:value={fonction} placeholder="Principal, adjoint…" /></div>
+      <div><label class="label" for="nom">{type === 'tampon' ? 'Nom du tampon' : 'Nom'}</label><input id="nom" class="input" bind:value={nom} placeholder={type === 'tampon' ? 'Cachet du collège' : 'Prénom Nom'} /></div>
+      <div><label class="label" for="fonction">{type === 'tampon' ? 'Précision (facultatif)' : 'Fonction'}</label><input id="fonction" class="input" bind:value={fonction} placeholder={type === 'tampon' ? 'Rond, encre bleue…' : 'Principal, adjoint…'} /></div>
     </div>
     <div>
       <p class="label">Image</p>
       <button class="btn btn-secondary w-full justify-start" onclick={choisirImage}><ImagePlus size={16} />{image ? image.split(/[\\/]/).pop() : 'Choisir un fichier PNG transparent…'}</button>
     </div>
+    {#if type === 'signature'}
     <div>
       <p class="label">Délégation (facultatif)</p>
       <div class="grid grid-cols-2 gap-3">
@@ -164,6 +171,7 @@
       </div>
       <p class="hint">Hors de cette période, la signature ne peut pas être apposée.</p>
     </div>
+    {/if}
     <div><label class="label" for="mdp-ajout">Mot de passe des signatures</label><input id="mdp-ajout" class="input" type="password" bind:value={mdpAjout} /></div>
   </div>
   {#snippet footer()}

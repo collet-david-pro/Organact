@@ -1,13 +1,14 @@
 <script lang="ts">
   // Fiche d'un acte : informations lues dans Dém'Act, catégorie, documents
   // rangés, et ajout des pièces jointes (glisser-déposer ou sélection).
-  import { ArrowDown, ArrowLeft, ArrowUp, Ban, Check, ExternalLink, FileStack, FileText, FileType2, FolderOpen, Lightbulb, Loader2, Megaphone, Paperclip, PenLine, RotateCcw, Upload } from '@lucide/svelte'
+  import { Archive, ArrowDown, ArrowLeft, ArrowUp, Ban, Check, ExternalLink, FileStack, FileText, FileType2, FolderOpen, FolderPlus, Lightbulb, Link2, Loader2, Megaphone, Paperclip, PenLine, RefreshCw, RotateCcw, StickyNote, Trash2, Upload, X } from '@lucide/svelte'
   import { onDestroy, onMount } from 'svelte'
   import { Api, badgesStatut, dateFr, emetteurs, modesAffichage, statuts, type Categorie, type Fiche } from '../lib/api'
   import AffichageDialog from '../lib/components/AffichageDialog.svelte'
   import Modal from '../lib/components/Modal.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
-  import { navigate, notify, route } from '../lib/state.svelte'
+  import { confirm, navigate, notify, ouvrirApercu, route } from '../lib/state.svelte'
+  import { store } from '../lib/wailsjs/go/models'
   import { OnFileDrop, OnFileDropOff } from '../lib/wailsjs/runtime/runtime'
 
   const id = route.params.acteId ?? 0
@@ -131,6 +132,88 @@
   }
   const convertis = $derived(new Set((fiche?.documents ?? []).filter((d) => d.role === 'derive').map((d) => Number(d.infos?.source))))
 
+  // Retrait et remplacement des documents.
+  async function retirer(d: { id: number; nom: string; lie: boolean; role: string }) {
+    const ok = await confirm({
+      title: 'Retirer ce document ?',
+      message: d.lie
+        ? `« ${d.nom} » est partagé avec un autre acte : il est seulement détaché de celui-ci.`
+        : `« ${d.nom} » va dans la corbeille (Outils › Sauvegardes), d'où il peut être restauré.`,
+      confirmLabel: 'Retirer',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      await Api.RetirerDocument(id, d.id)
+      notify(d.lie ? 'Document détaché' : 'Document mis dans la corbeille')
+      await charger()
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+  }
+  async function remplacer(d: { id: number; ordre: number }) {
+    const chemin = await Api.ChoisirFichier('Remplacer la pièce jointe ' + d.ordre)
+    if (!chemin) return
+    const r = await Api.RemplacerPieceJointe(id, d.id, chemin)
+    notify(r.message, r.statut === 'erreur' ? 'error' : 'success')
+    await charger()
+  }
+
+  // Notes libres.
+  let notes = $state('')
+  let notesInit = ''
+  $effect(() => {
+    if (fiche && fiche.acte.notes !== notesInit) {
+      notesInit = fiche.acte.notes
+      notes = fiche.acte.notes
+    }
+  })
+  async function enregistrerNotes() {
+    if (!fiche || notes.trim() === fiche.acte.notes) return
+    try {
+      await Api.ModifierNotes(id, notes)
+      notify('Notes enregistrées')
+      await charger()
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+  }
+
+  // Dossiers thématiques.
+  let dossiers = $state<store.Dossier[]>([])
+  void Api.ListeDossiers().then((d) => (dossiers = d))
+  let choixDossier = $state('')
+  let nomNouveauDossier = $state('')
+  async function ajouterDossier() {
+    try {
+      let dossierId = Number(choixDossier)
+      if (choixDossier === 'nouveau') {
+        if (!nomNouveauDossier.trim()) return
+        dossierId = await Api.CreerDossier(nomNouveauDossier, '')
+        dossiers = await Api.ListeDossiers()
+        nomNouveauDossier = ''
+      }
+      if (!dossierId) return
+      await Api.AjouterActeDossier(dossierId, id)
+      choixDossier = ''
+      await charger()
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+  }
+
+  // Durée d'utilité administrative : 10 ans après la fin de l'année scolaire.
+  const finDUA = (annee: string) => Number(annee.slice(5, 9)) + 10
+  async function verser(date: string) {
+    try {
+      await Api.MarquerVerses([id], date)
+      notify(date ? 'Versement aux archives noté' : 'Versement annulé')
+      await charger()
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+  }
+
   // Suivi de l'affichage.
   let affichageOuvert = $state(false)
   async function statut(s: string, date = '', mode = '') {
@@ -210,12 +293,13 @@
               <tr>
                 <td class="w-40 text-[12px] text-muted">{d.role === 'derive' && d.libelle.endsWith('(PDF)') ? 'Version PDF' : (roles[d.role] ?? d.role)}{d.role === 'piece_jointe' ? ` ${d.ordre}` : ''}</td>
                 <td>
-                  <button class="flex cursor-pointer items-center gap-2 text-left hover:text-primary" onclick={() => Api.OuvrirDocument(d.id).catch((e) => notify(String(e), 'error'))}>
+                  <button class="flex cursor-pointer items-center gap-2 text-left hover:text-primary" title="Aperçu" onclick={() => ouvrirApercu(d.id, d.nom)}>
                     <FileText size={15} class="shrink-0" /><span class="truncate">{d.libelle !== roles[d.role] && d.role !== 'acte' ? d.libelle : d.nom}</span>
+                    {#if d.lie}<span class="badge badge-info shrink-0" title="Document rangé avec un autre acte, rattaché sans copie"><Link2 size={11} />partagée</span>{/if}
                   </button>
                   {#if d.infos?.decision}<p class="mt-0.5 pl-6 text-[12px]">Décision : <span class="font-medium">{d.infos.decision}</span></p>{/if}
                 </td>
-                <td class="w-24 text-right whitespace-nowrap">
+                <td class="w-36 text-right whitespace-nowrap">
                   {#if convertible(d.nom) && !convertis.has(d.id)}
                     <button
                       class="btn btn-ghost btn-icon btn-sm"
@@ -229,7 +313,13 @@
                   {#if d.nom.toLowerCase().endsWith('.pdf') && d.role !== 'combine'}
                     <button class="btn btn-ghost btn-icon btn-sm" title="Signer, annoter (crée une copie)" onclick={() => navigate('editeur', { acteId: id, documentId: d.id })}><PenLine size={14} /></button>
                   {/if}
+                  {#if d.role === 'piece_jointe'}
+                    <button class="btn btn-ghost btn-icon btn-sm" title="Remplacer par un autre fichier" onclick={() => remplacer(d)}><RefreshCw size={14} /></button>
+                  {/if}
                   <button class="btn btn-ghost btn-icon btn-sm" title="Montrer dans l'Explorateur" onclick={() => Api.MontrerDocument(d.id)}><ExternalLink size={14} /></button>
+                  {#if d.role !== 'acte'}
+                    <button class="btn btn-danger-ghost btn-icon btn-sm" title="Retirer" onclick={() => retirer(d)}><Trash2 size={14} /></button>
+                  {/if}
                 </td>
               </tr>
             {/each}
@@ -289,6 +379,48 @@
             <button class="btn btn-ghost btn-sm justify-start" onclick={() => statut('importe')}><RotateCcw size={14} />Revenir à « importé »</button>
           {/if}
         </div>
+        {#if a.verseLe}
+          <div class="flex items-center justify-between border-t border-line pt-3">
+            <p class="flex items-center gap-1.5"><Archive size={14} />Versé aux archives le {dateFr(a.verseLe)}</p>
+            <button class="btn btn-ghost btn-icon btn-sm" title="Annuler le versement" onclick={() => verser('')}><X size={14} /></button>
+          </div>
+        {:else if finDUA(a.annee) <= new Date().getFullYear()}
+          <div class="border-t border-line pt-3">
+            <p class="text-warning">Durée de conservation écoulée : à verser aux archives départementales.</p>
+            <button class="btn btn-secondary btn-sm mt-2" onclick={() => verser(new Date().toISOString().slice(0, 10))}><Archive size={14} />Marquer versé aujourd'hui</button>
+          </div>
+        {/if}
+      </div>
+
+      <div class="card space-y-2 p-5 text-[13px]">
+        <h2 class="section-title flex items-center gap-2"><StickyNote size={15} />Notes</h2>
+        <textarea class="input h-24 py-2" placeholder="En attente de la signature du prestataire…" bind:value={notes} onblur={enregistrerNotes}></textarea>
+        <p class="hint">Enregistrées en quittant le champ ; comprises dans la recherche.</p>
+      </div>
+
+      <div class="card space-y-2 p-5 text-[13px]">
+        <h2 class="section-title flex items-center gap-2"><FolderPlus size={15} />Dossiers</h2>
+        <div class="flex flex-wrap gap-1.5">
+          {#each fiche.dossiers as d (d.id)}
+            <span class="badge badge-primary">
+              <button class="cursor-pointer" onclick={() => navigate('dossiers', { dossierId: d.id })}>{d.nom}</button>
+              <button class="cursor-pointer" title="Retirer de ce dossier" onclick={() => Api.RetirerActeDossier(d.id, id).then(charger)}><X size={11} /></button>
+            </span>
+          {:else}
+            <p class="text-muted">Dans aucun dossier.</p>
+          {/each}
+        </div>
+        <div class="flex gap-2">
+          <select class="input h-8 text-[12.5px]" bind:value={choixDossier}>
+            <option value="">Ajouter à un dossier…</option>
+            {#each dossiers.filter((x) => !fiche?.dossiers.some((y) => y.id === x.id)) as d}<option value={String(d.id)}>{d.nom}</option>{/each}
+            <option value="nouveau">Nouveau dossier…</option>
+          </select>
+          <button class="btn btn-secondary btn-sm" disabled={!choixDossier || (choixDossier === 'nouveau' && !nomNouveauDossier.trim())} onclick={ajouterDossier}>Ajouter</button>
+        </div>
+        {#if choixDossier === 'nouveau'}
+          <input class="input h-8 text-[12.5px]" placeholder="Nom du dossier, par exemple « Voyage à Rome 2027 »" bind:value={nomNouveauDossier} onkeydown={(e) => e.key === 'Enter' && ajouterDossier()} />
+        {/if}
       </div>
 
       <div class="card space-y-3 p-5 text-[13px]">

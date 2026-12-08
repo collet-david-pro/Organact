@@ -8,10 +8,6 @@
   "couverture": "docs/images/couverture.png",
   "captures": [
     {
-      "src": "docs/images/app-actes.png",
-      "legende": "Liste des actes"
-    },
-    {
       "src": "docs/images/app-fiche-acte.png",
       "legende": "Fiche d'un acte"
     },
@@ -20,12 +16,16 @@
       "legende": "Ajout en masse"
     },
     {
-      "src": "docs/images/app-signature.png",
-      "legende": "Signature d'un contrat"
+      "src": "docs/images/app-seances.png",
+      "legende": "Séances"
     },
     {
-      "src": "docs/images/app-pdf-combine.png",
-      "legende": "PDF combiné"
+      "src": "docs/images/app-dossiers.png",
+      "legende": "Dossiers thématiques"
+    },
+    {
+      "src": "docs/images/app-signature.png",
+      "legende": "Signature d'un contrat"
     },
     {
       "src": "docs/images/app-actes-sombre.png",
