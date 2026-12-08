@@ -1,0 +1,273 @@
+// Package app expose à l'interface (Svelte, via Wails) les services
+// d'Organ'act. Chaque méthode publique de App devient une fonction
+// JavaScript ; les types renvoyés deviennent des classes TypeScript.
+package app
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+
+	"organact/internal/classement"
+	"organact/internal/demact"
+	"organact/internal/pdftext"
+
+	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+)
+
+// Version de l'application, reprise par le script de compilation.
+const Version = "0.1.0"
+
+// App est le service unique lié à l'interface.
+type App struct {
+	ctx        context.Context
+	baseDir    string
+	classement classement.Config
+}
+
+// New crée le service. baseDir est le dossier de stockage.
+func New(baseDir string) *App {
+	return &App{baseDir: baseDir, classement: classement.Defaut()}
+}
+
+// Startup est appelé par Wails à l'ouverture de la fenêtre.
+func (a *App) Startup(ctx context.Context) { a.ctx = ctx }
+
+// AppInfo décrit l'application pour l'écran « À propos » et la barre latérale.
+type AppInfo struct {
+	Version  string `json:"version"`
+	Stockage string `json:"stockage"`
+}
+
+// GetAppInfo renvoie la version et le dossier de stockage.
+func (a *App) GetAppInfo() AppInfo {
+	return AppInfo{Version: Version, Stockage: a.baseDir}
+}
+
+// GetCategories renvoie les catégories thématiques disponibles.
+func (a *App) GetCategories() []string {
+	return a.classement.Categories
+}
+
+// Quit ferme l'application.
+func (a *App) Quit() { wruntime.Quit(a.ctx) }
+
+// ChoisirFichiers ouvre la boîte de dialogue Windows de sélection de PDF.
+func (a *App) ChoisirFichiers() ([]string, error) {
+	return wruntime.OpenMultipleFilesDialog(a.ctx, wruntime.OpenDialogOptions{
+		Title:   "Ajouter des actes",
+		Filters: []wruntime.FileFilter{{DisplayName: "Documents PDF (*.pdf)", Pattern: "*.pdf;*.PDF"}},
+	})
+}
+
+// ChoisirDossier ouvre la boîte de dialogue de sélection d'un dossier.
+func (a *App) ChoisirDossier() (string, error) {
+	return wruntime.OpenDirectoryDialog(a.ctx, wruntime.OpenDialogOptions{Title: "Ajouter un dossier d'actes"})
+}
+
+// Analyse est le résultat de la lecture d'un fichier, pour le tableau de
+// l'ajout en masse.
+type Analyse struct {
+	Chemin        string   `json:"chemin"`
+	NomFichier    string   `json:"nomFichier"`
+	Type          string   `json:"type"` // acte, recepisse, accuse_reception, bordereau, ou vide
+	TypeLibelle   string   `json:"typeLibelle"`
+	Cle           string   `json:"cle"` // UAI/année/numéro
+	Annee         string   `json:"annee"`
+	Numero        string   `json:"numero"`
+	UAI           string   `json:"uai"`
+	Etablissement string   `json:"etablissement"`
+	Emetteur      string   `json:"emetteur"`
+	Categorie     string   `json:"categorie"` // TR / NTR
+	Objet         string   `json:"objet"`
+	Seance        int      `json:"seance"`
+	DateSeance    string   `json:"dateSeance"` // JJ/MM/AAAA
+	PiecesJointes int      `json:"piecesJointes"`
+	Remplace      string   `json:"remplace"`
+	Decision      string   `json:"decision"` // bordereaux
+	Theme         string   `json:"theme"`    // catégorie thématique proposée
+	ThemeRaison   string   `json:"themeRaison"`
+	Empreinte     string   `json:"empreinte"` // SHA-256 du fichier
+	Doublon       bool     `json:"doublon"`   // copie identique d'un fichier déjà présent dans la sélection
+	Alertes       []string `json:"alertes"`
+	Erreur        string   `json:"erreur"`
+}
+
+var typeLibelles = map[demact.Kind]string{
+	demact.KindActe:      "Acte",
+	demact.KindRecepisse: "Récépissé de transmission",
+	demact.KindAccuse:    "Accusé de réception",
+	demact.KindBordereau: "Bordereau d'instruction",
+	demact.KindInconnu:   "Autre document",
+}
+
+// AnalyserFichiers lit les fichiers et dossiers donnés (les dossiers sont
+// parcourus à la recherche de PDF) et renvoie ce qui a été reconnu, trié par
+// établissement, année et numéro. Rien n'est encore enregistré.
+func (a *App) AnalyserFichiers(chemins []string) []Analyse {
+	files := expandPDFs(chemins)
+	out := make([]Analyse, len(files))
+
+	var wg sync.WaitGroup
+	jobs := make(chan int)
+	for range max(1, runtime.NumCPU()) {
+		wg.Go(func() {
+			for i := range jobs {
+				out[i] = a.analyser(files[i])
+			}
+		})
+	}
+	for i := range files {
+		jobs <- i
+	}
+	close(jobs)
+	wg.Wait()
+
+	sort.SliceStable(out, func(i, j int) bool {
+		x, y := out[i], out[j]
+		if (x.Type == "") != (y.Type == "") {
+			return x.Type != ""
+		}
+		if x.UAI != y.UAI {
+			return x.UAI < y.UAI
+		}
+		if x.Annee != y.Annee {
+			return x.Annee < y.Annee
+		}
+		if nx, ny := numeroTri(x.Numero), numeroTri(y.Numero); nx != ny {
+			return nx < ny
+		}
+		if x.Type != y.Type {
+			return x.Type < y.Type
+		}
+		return x.NomFichier < y.NomFichier
+	})
+	seen := map[string]bool{}
+	for i := range out {
+		if h := out[i].Empreinte; h != "" {
+			out[i].Doublon = seen[h]
+			seen[h] = true
+		}
+	}
+	return out
+}
+
+func (a *App) analyser(path string) Analyse {
+	res := Analyse{Chemin: path, NomFichier: filepath.Base(path), PiecesJointes: -1, Alertes: []string{}}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		res.Erreur = err.Error()
+		return res
+	}
+	sum := sha256.Sum256(data)
+	res.Empreinte = hex.EncodeToString(sum[:])
+	pages, err := pdftext.PagesFromBytes(data)
+	var lines []string
+	for _, p := range pages {
+		lines = append(lines, p...)
+	}
+	if err != nil {
+		res.Erreur = err.Error()
+		res.TypeLibelle = typeLibelles[demact.KindInconnu]
+		return res
+	}
+	doc := demact.Parse(lines, path)
+	res.Type = string(doc.Kind)
+	res.TypeLibelle = typeLibelles[doc.Kind]
+	res.Alertes = append(res.Alertes, doc.Alertes...)
+	if doc.Kind == demact.KindInconnu {
+		return res
+	}
+	res.Cle = doc.Ref.Key()
+	res.Annee, res.Numero, res.UAI = doc.Ref.AnneeScolaire, doc.Ref.Numero, doc.Ref.UAI
+
+	switch {
+	case doc.Acte != nil:
+		ac := doc.Acte
+		res.Etablissement = ac.Etablissement.Nom
+		res.Emetteur = string(ac.Emetteur)
+		res.Categorie = string(ac.Categorie)
+		res.Objet = ac.Objet
+		res.PiecesJointes = ac.PiecesJointes
+		res.Remplace = ac.Remplace
+		if ac.Seance != nil {
+			res.Seance = ac.Seance.Numero
+			if !ac.Seance.ReunieLe.IsZero() {
+				res.DateSeance = ac.Seance.ReunieLe.Format("02/01/2006")
+			}
+		}
+		r := a.classement.Classer(ac.Objet, ac.Deliberation)
+		res.Theme, res.ThemeRaison = r.Categorie, r.Raison
+	case doc.Recepisse != nil:
+		res.Objet = doc.Recepisse.Objet
+		res.Emetteur = string(doc.Recepisse.Emetteur)
+	case doc.Accuse != nil:
+		res.Objet = doc.Accuse.Objet
+		res.Emetteur = string(doc.Accuse.Emetteur)
+		res.TypeLibelle += " (" + autoriteLibelle(doc.Accuse.Autorite) + ")"
+	case doc.Bordereau != nil:
+		res.Objet = doc.Bordereau.Objet
+		res.Seance = doc.Bordereau.NumeroSeance
+		res.Decision = doc.Bordereau.Decision
+		res.TypeLibelle += " (" + autoriteLibelle(doc.Bordereau.Autorite) + ")"
+	}
+	return res
+}
+
+func autoriteLibelle(a demact.Autorite) string {
+	switch a {
+	case demact.AutoriteEN:
+		return "autorité académique"
+	case demact.AutoriteCT:
+		return "collectivité"
+	}
+	return "autorité inconnue"
+}
+
+// numeroTri ordonne « 4 » < « 4-1 » < « 5 » < « 10 ».
+func numeroTri(n string) int {
+	base, version, _ := strings.Cut(n, "-")
+	b, _ := strconv.Atoi(base)
+	v, _ := strconv.Atoi(version)
+	return b*1000 + v
+}
+
+// expandPDFs remplace chaque dossier par les PDF qu'il contient (sous-dossiers
+// compris) et élimine les chemins en double.
+func expandPDFs(chemins []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(p string) {
+		if !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	for _, c := range chemins {
+		info, err := os.Stat(c)
+		if err != nil {
+			continue
+		}
+		if !info.IsDir() {
+			if strings.EqualFold(filepath.Ext(c), ".pdf") {
+				add(c)
+			}
+			continue
+		}
+		_ = filepath.WalkDir(c, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && strings.EqualFold(filepath.Ext(p), ".pdf") {
+				add(p)
+			}
+			return nil
+		})
+	}
+	return out
+}

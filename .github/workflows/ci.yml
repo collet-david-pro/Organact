@@ -1,0 +1,58 @@
+name: CI
+
+# Tests et compilation Windows à chaque envoi et chaque pull request.
+# Les tests sur documents réels sont ignorés : donnees_test/ n'est pas publié.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Tests et compilation Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
+
+      # main.go intègre frontend/dist (//go:embed) : un fichier vide permet de
+      # compiler avant que l'interface ne soit construite par wails build.
+      - name: Prepare frontend/dist
+        shell: pwsh
+        run: New-Item -ItemType File -Force frontend/dist/.gitkeep | Out-Null
+
+      - name: Go tests
+        run: go test ./internal/...
+
+      - name: Go vet
+        run: go vet ./...
+
+      - name: Frontend type check
+        working-directory: frontend
+        run: |
+          npm ci
+          npx svelte-check --tsconfig ./tsconfig.json
+
+      - name: Build
+        run: wails build -clean -trimpath -webview2 error -o organact-windows-amd64.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: organact-windows-amd64
+          path: build/bin/organact-windows-amd64.exe

@@ -1,0 +1,163 @@
+<script lang="ts">
+  // Ajout en masse : l'utilisateur dépose ou choisit des PDF (ou des
+  // dossiers) ; Organ'act les lit et présente ce qu'il a reconnu, acte par
+  // acte, avec la catégorie proposée. L'enregistrement dans la GED viendra
+  // avec la base de données.
+  import { AlertTriangle, Copy, FileQuestion, FileText, FolderOpen, Loader2, Paperclip, Upload } from '@lucide/svelte'
+  import { onDestroy, onMount } from 'svelte'
+  import { Api, type Analyse } from '../lib/api'
+  import EmptyState from '../lib/components/EmptyState.svelte'
+  import PageHeader from '../lib/components/PageHeader.svelte'
+  import { OnFileDrop, OnFileDropOff } from '../lib/wailsjs/runtime/runtime'
+
+  type Filtre = 'actes' | 'suivi' | 'autres' | 'alertes'
+
+  let resultats = $state<Analyse[]>([])
+  let categories = $state<string[]>([])
+  let enCours = $state(false)
+  let survol = $state(false)
+  let filtre = $state<Filtre>('actes')
+
+  const actes = $derived(resultats.filter((r) => r.type === 'acte'))
+  const suivi = $derived(resultats.filter((r) => r.type && r.type !== 'acte'))
+  const autres = $derived(resultats.filter((r) => !r.type))
+  const avecAlertes = $derived(resultats.filter((r) => r.alertes.length > 0 || r.erreur || r.doublon))
+  const visibles = $derived(
+    filtre === 'actes' ? actes : filtre === 'suivi' ? suivi : filtre === 'autres' ? autres : avecAlertes,
+  )
+  const pjAttendues = $derived(actes.filter((r) => !r.doublon).reduce((n, r) => n + Math.max(0, r.piecesJointes), 0))
+
+  onMount(() => {
+    void Api.GetCategories().then((c) => (categories = c))
+    OnFileDrop((_x, _y, paths) => {
+      survol = false
+      void analyser(paths)
+    }, false)
+  })
+  onDestroy(() => OnFileDropOff())
+
+  async function analyser(chemins: string[]) {
+    if (!chemins?.length) return
+    enCours = true
+    try {
+      const nouveaux = await Api.AnalyserFichiers(chemins)
+      const deja = new Set(resultats.map((r) => r.chemin))
+      resultats = [...resultats, ...nouveaux.filter((r) => !deja.has(r.chemin))]
+      filtre = 'actes'
+    } finally {
+      enCours = false
+    }
+  }
+
+  async function choisirFichiers() {
+    await analyser(await Api.ChoisirFichiers())
+  }
+  async function choisirDossier() {
+    const d = await Api.ChoisirDossier()
+    if (d) await analyser([d])
+  }
+
+  const emetteurs: Record<string, string> = { CA: "Conseil d'administration", CP: 'Commission permanente', CE: "Chef d'établissement" }
+</script>
+
+<svelte:window ondragenter={() => (survol = true)} ondragleave={(e) => { if (!e.relatedTarget) survol = false }} />
+
+<PageHeader title="Ajouter des actes" subtitle="Déposez les PDF téléchargés depuis Dém'Act, ou un dossier entier.">
+  {#snippet actions()}
+    <button class="btn btn-secondary" onclick={choisirDossier} disabled={enCours}><FolderOpen size={16} />Choisir un dossier</button>
+    <button class="btn btn-primary" onclick={choisirFichiers} disabled={enCours}><Upload size={16} />Choisir des fichiers</button>
+  {/snippet}
+</PageHeader>
+
+{#if enCours}
+  <div class="card flex items-center gap-3 p-5 text-[13.5px]"><Loader2 size={18} class="animate-spin text-primary" />Lecture des documents…</div>
+{:else if resultats.length === 0}
+  <div class="card border-2 border-dashed {survol ? 'border-primary bg-primary-soft' : 'border-line'}">
+    <EmptyState icon={Upload} title="Glissez vos PDF ici" text="Actes, récépissés, accusés de réception, bordereaux d'instruction : tout est reconnu automatiquement. Rien n'est enregistré tant que vous n'avez pas validé." />
+  </div>
+{:else}
+  <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div class="card p-4"><p class="text-[12px] text-muted">Actes</p><p class="text-[22px] font-semibold">{actes.filter((r) => !r.doublon).length}</p></div>
+    <div class="card p-4"><p class="text-[12px] text-muted">Documents de suivi</p><p class="text-[22px] font-semibold">{suivi.filter((r) => !r.doublon).length}</p></div>
+    <div class="card p-4"><p class="text-[12px] text-muted">Pièces jointes attendues</p><p class="text-[22px] font-semibold">{pjAttendues}</p></div>
+    <div class="card p-4"><p class="text-[12px] text-muted">À vérifier</p><p class="text-[22px] font-semibold {avecAlertes.length ? 'text-warning' : ''}">{avecAlertes.length}</p></div>
+  </div>
+
+  <div class="mb-3 flex items-center justify-between gap-3">
+    <div class="segmented">
+      <button aria-pressed={filtre === 'actes'} onclick={() => (filtre = 'actes')}>Actes ({actes.length})</button>
+      <button aria-pressed={filtre === 'suivi'} onclick={() => (filtre = 'suivi')}>Suivi ({suivi.length})</button>
+      <button aria-pressed={filtre === 'autres'} onclick={() => (filtre = 'autres')}>Autres ({autres.length})</button>
+      <button aria-pressed={filtre === 'alertes'} onclick={() => (filtre = 'alertes')}>À vérifier ({avecAlertes.length})</button>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick={() => (resultats = [])}>Vider la liste</button>
+  </div>
+
+  <div class="card overflow-x-auto">
+    <table class="table table-hover w-full text-[13px]">
+      <thead>
+        <tr>
+          <th class="w-24">N°</th>
+          <th>Document</th>
+          <th class="w-28">Émetteur</th>
+          <th class="w-32">Séance</th>
+          <th class="w-16 text-center" title="Pièces jointes annoncées dans l'acte">PJ</th>
+          <th class="w-56">Catégorie proposée</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each visibles as r (r.chemin)}
+          <tr class={r.doublon ? 'opacity-50' : ''}>
+            <td class="align-top">
+              {#if r.numero}
+                <p class="font-semibold">{r.numero}</p>
+                <p class="text-[11.5px] text-muted">{r.annee}</p>
+              {:else}<span class="text-muted">—</span>{/if}
+            </td>
+            <td class="align-top">
+              <div class="flex items-start gap-2">
+                {#if r.type}<FileText size={15} class="mt-0.5 shrink-0 text-primary" />{:else}<FileQuestion size={15} class="mt-0.5 shrink-0 text-muted" />{/if}
+                <div class="min-w-0">
+                  <p class="font-medium">{r.objet || r.typeLibelle}</p>
+                  {#if r.type && r.type !== 'acte'}<p class="text-[12px] text-ink">{r.typeLibelle}{r.decision ? ` : ${r.decision}` : ''}</p>{/if}
+                  {#if r.remplace}<p class="text-[12px] text-info">Rectificatif : annule et remplace l'acte n° {r.remplace}</p>{/if}
+                  <p class="truncate text-[11.5px] text-muted" title={r.chemin}>{r.nomFichier}</p>
+                  {#if r.doublon}<p class="mt-1 flex items-center gap-1 text-[12px] text-muted"><Copy size={12} />Copie identique d'un fichier déjà dans la liste : ne sera pas ajoutée</p>{/if}
+                  {#if r.erreur}<p class="mt-1 text-[12px] text-danger">{r.erreur}</p>{/if}
+                  {#each r.alertes as a}<p class="mt-1 flex items-center gap-1 text-[12px] text-warning"><AlertTriangle size={12} />{a}</p>{/each}
+                </div>
+              </div>
+            </td>
+            <td class="align-top">
+              {#if r.emetteur}<span class="badge badge-neutral" title={emetteurs[r.emetteur]}>{r.emetteur}</span>{/if}
+              {#if r.categorie}<span class="badge {r.categorie === 'TR' ? 'badge-info' : 'badge-neutral'}" title={r.categorie === 'TR' ? 'Transmissible' : 'Non transmissible'}>{r.categorie}</span>{/if}
+            </td>
+            <td class="align-top">
+              {#if r.seance}<p>n° {r.seance}</p>{/if}
+              {#if r.dateSeance}<p class="text-[11.5px] text-muted">{r.dateSeance}</p>{/if}
+            </td>
+            <td class="text-center align-top">
+              {#if r.type === 'acte' && r.piecesJointes > 0}
+                <span class="badge badge-warning" title="Pièces jointes à fournir"><Paperclip size={12} />{r.piecesJointes}</span>
+              {:else if r.type === 'acte' && r.piecesJointes === 0}<span class="text-muted">0</span>{/if}
+            </td>
+            <td class="align-top">
+              {#if r.type === 'acte'}
+                <select class="input h-8 text-[12.5px]" bind:value={r.theme} title={r.themeRaison}>
+                  {#each categories as c}<option value={c}>{c}</option>{/each}
+                </select>
+                <p class="mt-1 text-[11px] text-muted">{r.themeRaison}</p>
+              {/if}
+            </td>
+          </tr>
+        {:else}
+          <tr><td colspan="6" class="py-8 text-center text-muted">Aucun document dans cette catégorie.</td></tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="alert alert-info mt-4 text-[13px]">
+    Aperçu de la reconnaissance : l'enregistrement dans Organ'act, avec la demande des pièces jointes, arrive à l'étape suivante.
+  </div>
+{/if}

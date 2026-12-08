@@ -1,0 +1,65 @@
+# ============================================================
+# Organ'act : fichiers exclus du dépôt public
+# ============================================================
+
+# --- Documents de travail privés (cahier des charges, notes) ---
+_prive/
+
+# --- Fichiers de test (peuvent contenir de vrais actes) ---
+donnees_test/
+
+# --- Fichiers de travail de l'assistant ---
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+
+# --- Secrets et certificats ---
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+secrets/
+
+# --- Images de signature (données sensibles) ---
+signatures/
+**/signature*.png
+
+# --- Données de l'application (bases, sauvegardes, journaux) ---
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+*.bak
+*.log
+sauvegardes/
+logs/
+
+# --- Compilation (Wails) ---
+build/bin/
+build/darwin/
+build/release/
+*.exe
+frontend/node_modules/
+frontend/dist/
+frontend/package.json.md5
+
+# --- Données de l'application en développement (dossier de stockage) ---
+organact_donnees/
+/Actes/
+
+# --- Go ---
+*.test
+*.out
+go.work
+
+# --- Éditeurs et systèmes ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

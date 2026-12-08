@@ -1,0 +1,91 @@
+<script lang="ts">
+  // Structure de l'application : menu latéral, barre supérieure et page courante.
+  import { FilePlus2, FolderKanban, Info, LayoutDashboard, Moon, Power, Sun } from '@lucide/svelte'
+  import type { Component } from 'svelte'
+  import { Api } from './lib/api'
+  import { navigate, route, setTheme, theme, type Page } from './lib/state.svelte'
+  import About from './pages/About.svelte'
+  import Accueil from './pages/Accueil.svelte'
+  import Ajout from './pages/Ajout.svelte'
+
+  type NavItem = { page: Page; label: string; icon: Component<{ size?: number; class?: string }> }
+  const nav: { title: string; items: NavItem[] }[] = [
+    {
+      title: '',
+      items: [
+        { page: 'accueil', label: 'Accueil', icon: LayoutDashboard },
+        { page: 'ajout', label: 'Ajouter des actes', icon: FilePlus2 },
+      ],
+    },
+    { title: 'Outils', items: [{ page: 'apropos', label: 'À propos', icon: Info }] },
+  ]
+
+  const pages: Record<Page, Component> = { accueil: Accueil, ajout: Ajout, apropos: About }
+  const CurrentPage = $derived(pages[route.page])
+
+  let version = $state('')
+  void Api.GetAppInfo().then((info) => (version = info.version))
+
+  const isDark = $derived(theme.choice === 'dark' || (theme.choice === 'system' && document.documentElement.classList.contains('dark')))
+</script>
+
+<div class="flex h-screen overflow-hidden">
+  <aside class="flex w-60 shrink-0 flex-col bg-sidebar text-sidebar-text">
+    <div class="flex items-center gap-2.5 px-5 pt-4 pb-3">
+      <div class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-sidebar-accent text-white shadow-sm"><FolderKanban size={18} /></div>
+      <div class="min-w-0 leading-tight">
+        <p class="truncate text-[14px] font-semibold text-white">Organ'act</p>
+        <p class="truncate text-[11.5px] text-sidebar-text/70">Actes Dém'Act</p>
+      </div>
+    </div>
+
+    <div class="px-3 pb-3">
+      <button class="btn h-10 w-full bg-sidebar-accent text-white shadow-sm hover:bg-sidebar-accent-hover" onclick={() => navigate('ajout')}>
+        <FilePlus2 size={17} />Ajouter des actes
+      </button>
+    </div>
+
+    <nav class="sidebar-nav flex-1 space-y-3 overflow-y-auto px-3 pb-3">
+      {#each nav as group}
+        <div>
+          {#if group.title}<p class="px-3 pb-1 text-[11px] font-semibold tracking-wider text-sidebar-text/50 uppercase">{group.title}</p>{/if}
+          {#each group.items as item}
+            {@const Icon = item.icon}
+            <button
+              class="flex h-8 w-full cursor-pointer items-center gap-3 rounded-control px-3 text-[13.5px] transition-colors {route.page === item.page
+                ? 'bg-sidebar-active font-medium text-white'
+                : 'hover:bg-sidebar-active/60 hover:text-white'}"
+              onclick={() => navigate(item.page)}
+            >
+              <Icon size={17} class={route.page === item.page ? 'text-sidebar-icon' : ''} />
+              {item.label}
+            </button>
+          {/each}
+        </div>
+      {/each}
+    </nav>
+    <div class="flex items-center justify-between border-t border-white/5 px-3 py-2.5">
+      <span class="px-3 text-[11px] text-sidebar-text/50">Version {version}</span>
+      <button class="flex h-8 cursor-pointer items-center gap-2 rounded-control px-3 text-[13px] hover:bg-sidebar-active/60 hover:text-white" onclick={() => Api.Quit()} title="Fermer l'application">
+        <Power size={15} />Quitter
+      </button>
+    </div>
+  </aside>
+
+  <div class="flex min-w-0 flex-1 flex-col">
+    <header class="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-6">
+      <div class="flex-1"></div>
+      <button class="btn btn-ghost btn-icon" onclick={() => setTheme(isDark ? 'light' : 'dark')} title={isDark ? 'Passer en mode clair' : 'Passer en mode sombre'} aria-label="Changer de thème">
+        {#if isDark}<Sun size={17} />{:else}<Moon size={17} />{/if}
+      </button>
+    </header>
+
+    <main class="min-h-0 flex-1 overflow-y-auto">
+      <div class="mx-auto max-w-[1400px] px-8 py-7">
+        {#key route.page}
+          <CurrentPage />
+        {/key}
+      </div>
+    </main>
+  </div>
+</div>
