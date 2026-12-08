@@ -354,26 +354,46 @@ func (g *GED) AjouterPiecesJointes(acteID int64, chemins []string) []Resultat {
 		return res
 	}
 	for i, c := range chemins {
-		res[i] = g.ajouterPJ(acte, c)
+		res[i] = g.ajouterPJ(acte, c, 0)
 		res[i].Chemin = c
 	}
 	_ = g.EcrireManifeste(acteID)
 	return res
 }
 
-func (g *GED) ajouterPJ(acte *store.Acte, chemin string) Resultat {
+// ajouterPJ range une pièce jointe. ordre vaut 0 pour la mettre à la suite,
+// ou le rang d'une pièce remplacée.
+func (g *GED) ajouterPJ(acte *store.Acte, chemin string, ordre int) Resultat {
 	data, err := os.ReadFile(chemin)
 	if err != nil {
 		return Resultat{Statut: ResErreur, Message: err.Error()}
 	}
 	sum := sha256.Sum256(data)
 	sha := hex.EncodeToString(sum[:])
-	if d, err := g.dejaPresent(sha, acte.ID); err != nil || d != nil {
-		return Resultat{Statut: ResDejaPresent, ActeID: acte.ID, Message: "ce fichier est déjà rangé avec cet acte"}
-	}
-	ordre, err := store.ProchainOrdre(g.st.DB(), acte.ID, store.RolePieceJointe)
+	docs, err := store.DocumentsActe(g.st.DB(), acte.ID)
 	if err != nil {
 		return Resultat{Statut: ResErreur, Message: err.Error()}
+	}
+	for _, d := range docs {
+		if d.SHA256 == sha {
+			return Resultat{Statut: ResDejaPresent, ActeID: acte.ID, Message: "ce fichier est déjà rangé avec cet acte"}
+		}
+	}
+	if ordre == 0 {
+		for _, d := range docs {
+			if d.Role == store.RolePieceJointe && d.Ordre >= ordre {
+				ordre = d.Ordre + 1
+			}
+		}
+		ordre = max(ordre, 1)
+	}
+	// Pièce déjà rangée avec un autre acte : rattachée sans copie.
+	if autres, err := store.DocumentsParEmpreinte(g.st.DB(), sha); err == nil {
+		for _, d := range autres {
+			if d.ActeID != 0 && d.ActeID != acte.ID && d.Role == store.RolePieceJointe {
+				return g.lierPJ(acte, &d, ordre)
+			}
+		}
 	}
 	ext := strings.ToLower(filepath.Ext(chemin))
 	libelle := strings.TrimSuffix(filepath.Base(chemin), filepath.Ext(chemin))
@@ -633,4 +653,9 @@ func supprimerDossiersVides(dir, stop string) {
 		}
 		dir = filepath.Dir(dir)
 	}
+}
+
+func sha256Hex(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }

@@ -95,11 +95,51 @@ func TestCorpusImport(t *testing.T) {
 		}
 	}
 	t.Logf("propositions de statut : %v", props)
+	// PDF de la séance la plus fournie et registre de l'année.
+	seances, _ := store.ListeSeances(st.DB(), "2025-2026")
+	var meilleure store.SeanceResume
+	for _, x := range seances {
+		if x.NbActes > meilleure.NbActes {
+			meilleure = x
+		}
+	}
+	if meilleure.ID != 0 {
+		p, err := g.PDFSeance(meilleure.ID)
+		if err != nil {
+			t.Errorf("PDF de séance : %v", err)
+		} else {
+			info, _ := os.Stat(p)
+			t.Logf("PDF de la séance %d (%d actes) : %d Ko", meilleure.Numero, meilleure.NbActes, info.Size()/1024)
+			copierSortie(t, p)
+		}
+	}
+	if c, p, err := g.Registre(store.FiltreActes{Annee: "2025-2026"}, "Registre des actes 2025-2026"); err != nil {
+		t.Errorf("registre : %v", err)
+	} else {
+		copierSortie(t, c)
+		copierSortie(t, p)
+	}
 	if rap, err := g.ImporterExport(filepath.Join(root, "demact", "Export.csv")); err == nil {
 		t.Logf("export CSV : %d lignes, %d actes mis à jour, %d absents", rap.Lignes, rap.MisAJour, len(rap.Absents))
 	}
 	for _, q := range []string{"photocopieur", "fonds de roulement", "Londres"} {
 		r, _ := store.ListeActes(st.DB(), store.FiltreActes{Texte: q})
 		t.Logf("recherche %q : %d acte(s)", q, len(r))
+	}
+}
+
+// copierSortie recopie un fichier produit dans ORGANACT_SORTIE, si défini,
+// pour l'examiner après le test.
+func copierSortie(t *testing.T, p string) {
+	dir := os.Getenv("ORGANACT_SORTIE")
+	if dir == "" {
+		return
+	}
+	data, err := os.ReadFile(p)
+	if err == nil {
+		err = os.WriteFile(filepath.Join(dir, filepath.Base(p)), data, 0o644)
+	}
+	if err != nil {
+		t.Log(err)
 	}
 }

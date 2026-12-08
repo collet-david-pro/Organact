@@ -23,11 +23,12 @@ type Signataire struct {
 	ValideDu         string `json:"valideDu"` // AAAA-MM-JJ, vide : sans limite
 	ValideAu         string `json:"valideAu"`
 	CreeLe           string `json:"creeLe"`
+	Type             string `json:"type"` // « signature » ou « tampon » (cachet de l'établissement)
 }
 
 func Signataires(q Q) ([]Signataire, error) {
-	rows, err := q.QueryContext(bg, `SELECT id, nom, fonction, fichier, uai, COALESCE(acte_delegation_id, 0), valide_du, valide_au, cree_le
-		FROM signataires ORDER BY id`)
+	rows, err := q.QueryContext(bg, `SELECT id, nom, fonction, fichier, uai, COALESCE(acte_delegation_id, 0), valide_du, valide_au, cree_le, type
+		FROM signataires ORDER BY type DESC, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +36,7 @@ func Signataires(q Q) ([]Signataire, error) {
 	out := []Signataire{}
 	for rows.Next() {
 		var s Signataire
-		if err := rows.Scan(&s.ID, &s.Nom, &s.Fonction, &s.Fichier, &s.UAI, &s.ActeDelegationID, &s.ValideDu, &s.ValideAu, &s.CreeLe); err != nil {
+		if err := rows.Scan(&s.ID, &s.Nom, &s.Fonction, &s.Fichier, &s.UAI, &s.ActeDelegationID, &s.ValideDu, &s.ValideAu, &s.CreeLe, &s.Type); err != nil {
 			return nil, err
 		}
 		out = append(out, s)
@@ -47,8 +48,11 @@ func Signataires(q Q) ([]Signataire, error) {
 // ensuite avec SetFichierSignataire, une fois l'identifiant connu).
 func InsertSignataire(q Q, s *Signataire) error {
 	s.CreeLe = now()
-	res, err := q.ExecContext(bg, `INSERT INTO signataires (nom, fonction, fichier, uai, acte_delegation_id, valide_du, valide_au, cree_le)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, s.Nom, s.Fonction, s.Fichier, s.UAI, nullID(s.ActeDelegationID), s.ValideDu, s.ValideAu, s.CreeLe)
+	if s.Type != "tampon" {
+		s.Type = "signature"
+	}
+	res, err := q.ExecContext(bg, `INSERT INTO signataires (nom, fonction, fichier, uai, acte_delegation_id, valide_du, valide_au, cree_le, type)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, s.Nom, s.Fonction, s.Fichier, s.UAI, nullID(s.ActeDelegationID), s.ValideDu, s.ValideAu, s.CreeLe, s.Type)
 	if err != nil {
 		return err
 	}

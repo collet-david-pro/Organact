@@ -69,3 +69,6 @@ frontend/public/pdfjs/
 
 # --- Copies de conflit créées par la synchronisation iCloud (« fichier 2.js ») ---
 * [2-9].*
+
+# --- Documents produits à la demande (PDF de séance, registres) ---
+/Exports/

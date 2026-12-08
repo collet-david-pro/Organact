@@ -54,7 +54,7 @@ func TestCombiner(t *testing.T) {
 	garde := &PageGarde{Titre: "Acte n° 39 · 2025-2026", SousTitre: "Décision budgétaire modificative",
 		Lignes: []string{"Conseil d'administration, séance n° 4 du 09/04/2026"}, Sommaire: []string{"Acte", "Convention", "Scan"},
 		Etablissement: "COLLÈGE DES TESTS"}
-	err := Combiner([]Source{{acte, "Acte"}, {pj, "Convention"}, {img, "Scan"}}, garde, dest)
+	err := Combiner([]Source{{Chemin: acte, Titre: "Acte"}, {Chemin: pj, Titre: "Convention"}, {Chemin: img, Titre: "Scan"}}, garde, dest)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestCombiner(t *testing.T) {
 		t.Error("fichier temporaire laissé")
 	}
 
-	if err := Combiner([]Source{{filepath.Join(dir, "note.docx"), "Word"}}, nil, dest); err == nil {
+	if err := Combiner([]Source{{Chemin: filepath.Join(dir, "note.docx"), Titre: "Word"}}, nil, dest); err == nil {
 		t.Error("un document Word doit être refusé")
 	}
 	if Integrable("a.docx") || !Integrable("B.JPG") {
@@ -95,7 +95,7 @@ func TestCorpusCombiner(t *testing.T) {
 		var src []Source
 		for _, e := range entries {
 			if !e.IsDir() && Integrable(e.Name()) {
-				src = append(src, Source{filepath.Join(p, e.Name()), e.Name()})
+				src = append(src, Source{Chemin: filepath.Join(p, e.Name()), Titre: e.Name()})
 			}
 		}
 		if len(src) < 2 || !strings.Contains(d.Name(), "_") {

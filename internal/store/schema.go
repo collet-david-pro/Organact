@@ -125,6 +125,44 @@ CREATE TABLE signataires (
 	{3, "état lu dans l'export CSV de Dém'Act", `
 ALTER TABLE actes ADD COLUMN etat_demact TEXT NOT NULL DEFAULT '';
 `},
+	{4, "corbeille, pièces partagées, dossiers thématiques, versement aux archives, tampons", `
+-- Documents retirés : le fichier est déplacé dans organact_donnees/corbeille
+-- et la ligne de la table documents est conservée ici (JSON) pour restauration.
+CREATE TABLE corbeille (
+	id          INTEGER PRIMARY KEY,
+	acte_id     INTEGER,
+	libelle     TEXT NOT NULL DEFAULT '',
+	chemin_origine TEXT NOT NULL,
+	chemin_corbeille TEXT NOT NULL,
+	document    TEXT NOT NULL,
+	supprime_le TEXT NOT NULL
+);
+
+-- Un document peut être rattaché à d'autres actes que le sien, sans copie.
+CREATE TABLE document_liens (
+	document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+	acte_id     INTEGER NOT NULL REFERENCES actes(id) ON DELETE CASCADE,
+	ordre       INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (document_id, acte_id)
+);
+CREATE INDEX document_liens_acte ON document_liens(acte_id);
+
+-- Dossiers thématiques (« Voyage à Rome 2027 ») regroupant des actes.
+CREATE TABLE dossiers (
+	id          INTEGER PRIMARY KEY,
+	nom         TEXT NOT NULL UNIQUE,
+	description TEXT NOT NULL DEFAULT '',
+	cree_le     TEXT NOT NULL
+);
+CREATE TABLE dossier_actes (
+	dossier_id INTEGER NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE,
+	acte_id    INTEGER NOT NULL REFERENCES actes(id) ON DELETE CASCADE,
+	PRIMARY KEY (dossier_id, acte_id)
+);
+
+ALTER TABLE actes ADD COLUMN verse_le TEXT NOT NULL DEFAULT '';
+ALTER TABLE signataires ADD COLUMN type TEXT NOT NULL DEFAULT 'signature';
+`},
 }
 
 func (s *Store) migrate() error {

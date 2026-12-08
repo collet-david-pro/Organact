@@ -39,6 +39,9 @@ func config() *model.Configuration {
 type Source struct {
 	Chemin string // fichier PDF, JPEG ou PNG
 	Titre  string // titre du signet
+	// Groupe regroupe les signets (PDF de plusieurs actes : un signet par
+	// acte, ses documents en dessous). Vide : signet au premier niveau.
+	Groupe string
 }
 
 // PageGarde décrit la page de garde facultative.
@@ -74,7 +77,7 @@ func Combiner(sources []Source, garde *PageGarde, dest string) error {
 	conf := config()
 
 	var parts [][]byte
-	var titres []string
+	var titres, groupes []string
 	if garde != nil {
 		b, err := pageDeGarde(*garde)
 		if err != nil {
@@ -82,6 +85,7 @@ func Combiner(sources []Source, garde *PageGarde, dest string) error {
 		}
 		parts = append(parts, b)
 		titres = append(titres, "Page de garde")
+		groupes = append(groupes, "")
 	}
 	for _, s := range sources {
 		b, err := enPDF(ctx, s.Chemin, conf)
@@ -90,6 +94,7 @@ func Combiner(sources []Source, garde *PageGarde, dest string) error {
 		}
 		parts = append(parts, b)
 		titres = append(titres, s.Titre)
+		groupes = append(groupes, s.Groupe)
 	}
 
 	// Fusion sans l'étape de validation de pdfcpu : elle refuse les actes
@@ -107,7 +112,15 @@ func Combiner(sources []Source, garde *PageGarde, dest string) error {
 		if err := c.EnsurePageCount(); err != nil {
 			return fmt.Errorf("%s : PDF illisible (%w)", titres[i], err)
 		}
-		bms = append(bms, pdfcpu.Bookmark{Title: titres[i], PageFrom: page})
+		bm := pdfcpu.Bookmark{Title: titres[i], PageFrom: page}
+		switch {
+		case groupes[i] == "":
+			bms = append(bms, bm)
+		case len(bms) > 0 && bms[len(bms)-1].Title == groupes[i]:
+			bms[len(bms)-1].Kids = append(bms[len(bms)-1].Kids, bm)
+		default:
+			bms = append(bms, pdfcpu.Bookmark{Title: groupes[i], PageFrom: page, Kids: []pdfcpu.Bookmark{bm}})
+		}
 		page += c.PageCount
 		if dst == nil {
 			dst = c

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"time"
 )
 
 var reUAI = regexp.MustCompile(`^\d{7}[A-Z]$`)
@@ -227,19 +228,20 @@ type Acte struct {
 	Notes         string `json:"notes"`
 	Dossier       string `json:"dossier"`    // relatif au dossier de stockage
 	EtatDemact    string `json:"etatDemact"` // « Validé »… lu dans l'export CSV
+	VerseLe       string `json:"verseLe"`    // versement aux archives départementales
 	CreeLe        string `json:"creeLe"`
 	ModifieLe     string `json:"modifieLe"`
 }
 
 const acteCols = `id, uai, annee, numero, emetteur, transmissible, objet, COALESCE(seance_id, 0), remplace,
 	pj_attendues, deliberation, details, COALESCE(categorie_id, 0), statut, affiche_le, affiche_mode, notes,
-	dossier, etat_demact, cree_le, modifie_le`
+	dossier, etat_demact, verse_le, cree_le, modifie_le`
 
 func scanActe(sc interface{ Scan(...any) error }) (*Acte, error) {
 	a := &Acte{}
 	err := sc.Scan(&a.ID, &a.UAI, &a.Annee, &a.Numero, &a.Emetteur, &a.Transmissible, &a.Objet, &a.SeanceID,
 		&a.Remplace, &a.PJAttendues, &a.Deliberation, &a.Details, &a.CategorieID, &a.Statut, &a.AfficheLe,
-		&a.AfficheMode, &a.Notes, &a.Dossier, &a.EtatDemact, &a.CreeLe, &a.ModifieLe)
+		&a.AfficheMode, &a.Notes, &a.Dossier, &a.EtatDemact, &a.VerseLe, &a.CreeLe, &a.ModifieLe)
 	return a, err
 }
 
@@ -271,11 +273,11 @@ func InsertActe(q Q, a *Acte) error {
 		a.Details = "{}"
 	}
 	res, err := q.ExecContext(bg, `INSERT INTO actes (uai, annee, numero, emetteur, transmissible, objet, seance_id, remplace,
-		pj_attendues, deliberation, details, categorie_id, statut, affiche_le, affiche_mode, notes, dossier, etat_demact, cree_le, modifie_le)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		pj_attendues, deliberation, details, categorie_id, statut, affiche_le, affiche_mode, notes, dossier, etat_demact, verse_le, cree_le, modifie_le)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		a.UAI, a.Annee, a.Numero, a.Emetteur, a.Transmissible, a.Objet, nullID(a.SeanceID), a.Remplace,
 		a.PJAttendues, a.Deliberation, a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode,
-		a.Notes, a.Dossier, a.EtatDemact, a.CreeLe, a.ModifieLe)
+		a.Notes, a.Dossier, a.EtatDemact, a.VerseLe, a.CreeLe, a.ModifieLe)
 	if err != nil {
 		return err
 	}
@@ -288,9 +290,9 @@ func UpdateActe(q Q, a *Acte) error {
 	a.ModifieLe = now()
 	_, err := q.ExecContext(bg, `UPDATE actes SET emetteur = ?, transmissible = ?, objet = ?, seance_id = ?, remplace = ?,
 		pj_attendues = ?, deliberation = ?, details = ?, categorie_id = ?, statut = ?, affiche_le = ?, affiche_mode = ?,
-		notes = ?, dossier = ?, etat_demact = ?, modifie_le = ? WHERE id = ?`,
+		notes = ?, dossier = ?, etat_demact = ?, verse_le = ?, modifie_le = ? WHERE id = ?`,
 		a.Emetteur, a.Transmissible, a.Objet, nullID(a.SeanceID), a.Remplace, a.PJAttendues, a.Deliberation,
-		a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode, a.Notes, a.Dossier, a.EtatDemact, a.ModifieLe, a.ID)
+		a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode, a.Notes, a.Dossier, a.EtatDemact, a.VerseLe, a.ModifieLe, a.ID)
 	return err
 }
 
@@ -327,15 +329,37 @@ type FiltreActes struct {
 	Annee        string `json:"annee"`
 	CategorieID  int64  `json:"categorieId"`
 	Statut       string `json:"statut"`
-	Texte        string `json:"texte"` // recherche plein texte (objet, délibération, documents)
+	Texte        string `json:"texte"` // recherche plein texte (objet, délibération, notes, documents)
 	PJManquantes bool   `json:"pjManquantes"`
+	SeanceID     int64  `json:"seanceId"`
+	DossierID    int64  `json:"dossierId"`
+	// AVerser : actes dont la durée d'utilité administrative (DUAAnnees
+	// après la fin de l'année scolaire) est écoulée, pas encore versés.
+	AVerser bool `json:"aVerser"`
+}
+
+// DUAAnnees est la durée d'utilité administrative des actes, en années.
+const DUAAnnees = 10
+
+// FinDUA renvoie l'année civile à partir de laquelle un acte de l'année
+// scolaire donnée (« 2015-2016 ») peut être versé aux archives : fin de
+// l'année scolaire + DUAAnnees.
+func FinDUA(annee string) int {
+	if len(annee) < 9 {
+		return 0
+	}
+	fin := 0
+	for _, c := range annee[5:9] {
+		fin = fin*10 + int(c-'0')
+	}
+	return fin + DUAAnnees
 }
 
 // ListeActes renvoie les actes, du plus récent au plus ancien.
 func ListeActes(q Q, f FiltreActes) ([]ActeResume, error) {
 	query := `SELECT a.id, a.uai, a.annee, a.numero, a.emetteur, a.transmissible, a.objet, COALESCE(c.nom, ''), a.statut,
 		COALESCE(s.numero, 0), COALESCE(s.reunie_le, ''), a.pj_attendues,
-		(SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role = 'piece_jointe'),
+		(SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role = 'piece_jointe') + (SELECT COUNT(*) FROM document_liens l JOIN documents d ON d.id = l.document_id WHERE l.acte_id = a.id AND d.role = 'piece_jointe'),
 		EXISTS (SELECT 1 FROM documents d WHERE d.acte_id = a.id AND d.role = 'acte'),
 		(SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role IN ('recepisse', 'accuse_reception', 'bordereau')),
 		a.remplace, a.affiche_le, a.dossier
@@ -357,12 +381,30 @@ func ListeActes(q Q, f FiltreActes) ([]ActeResume, error) {
 		args = append(args, f.Statut)
 	}
 	if m := ftsQuery(f.Texte); m != "" {
-		query += ` AND a.id IN (SELECT d.acte_id FROM documents d JOIN documents_texte t ON t.rowid = d.id
+		// Texte des documents (index plein texte) ou notes de l'acte.
+		query += ` AND (a.id IN (SELECT d.acte_id FROM documents d JOIN documents_texte t ON t.rowid = d.id
 			WHERE documents_texte MATCH ? AND d.acte_id IS NOT NULL)`
 		args = append(args, m)
+		for _, mot := range strings.Fields(f.Texte) {
+			query += " OR a.notes LIKE ?"
+			args = append(args, "%"+mot+"%")
+		}
+		query += ")"
+	}
+	if f.SeanceID != 0 {
+		query += " AND a.seance_id = ?"
+		args = append(args, f.SeanceID)
+	}
+	if f.DossierID != 0 {
+		query += " AND a.id IN (SELECT acte_id FROM dossier_actes WHERE dossier_id = ?)"
+		args = append(args, f.DossierID)
+	}
+	if f.AVerser {
+		query += " AND a.verse_le = '' AND CAST(substr(a.annee, 6, 4) AS INTEGER) + ? <= ?"
+		args = append(args, DUAAnnees, time.Now().Year())
 	}
 	if f.PJManquantes {
-		query += " AND a.pj_attendues > (SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role = 'piece_jointe')"
+		query += " AND a.pj_attendues > (SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role = 'piece_jointe') + (SELECT COUNT(*) FROM document_liens l JOIN documents d ON d.id = l.document_id WHERE l.acte_id = a.id AND d.role = 'piece_jointe')"
 	}
 	query += " ORDER BY a.annee DESC, CAST(a.numero AS INTEGER) DESC, a.numero DESC"
 	rows, err := q.QueryContext(bg, query, args...)
@@ -439,6 +481,8 @@ type Document struct {
 	FichierModifieLe string `json:"fichierModifieLe"`
 	Details          string `json:"details"`
 	ImporteLe        string `json:"importeLe"`
+	// Lie : document d'un autre acte, rattaché à celui-ci sans copie.
+	Lie bool `json:"lie"`
 }
 
 const documentCols = `id, COALESCE(acte_id, 0), COALESCE(seance_id, 0), ref, role, libelle, ordre, chemin, nom_origine,
@@ -489,10 +533,30 @@ func DeplacerDocument(q Q, id, acteID int64, chemin string) error {
 	return err
 }
 
-// DocumentsActe renvoie les documents d'un acte, dans l'ordre d'affichage.
+// DocumentsActe renvoie les documents d'un acte, dans l'ordre d'affichage :
+// les siens, puis ceux d'autres actes qui lui sont rattachés (Lie).
 func DocumentsActe(q Q, acteID int64) ([]Document, error) {
-	return scanDocuments(q.QueryContext(bg, `SELECT `+documentCols+` FROM documents WHERE acte_id = ?
-		ORDER BY CASE role WHEN 'acte' THEN 0 WHEN 'piece_jointe' THEN 1 WHEN 'derive' THEN 2 ELSE 3 END, ordre, id`, acteID))
+	rows, err := q.QueryContext(bg, `SELECT * FROM (
+		SELECT `+documentCols+`, 0 AS lie FROM documents WHERE acte_id = ?
+		UNION ALL
+		SELECT d.id, COALESCE(d.acte_id, 0), COALESCE(d.seance_id, 0), d.ref, d.role, d.libelle, l.ordre, d.chemin, d.nom_origine,
+			d.sha256, d.taille, d.fichier_modifie_le, d.details, d.importe_le, 1
+		FROM document_liens l JOIN documents d ON d.id = l.document_id WHERE l.acte_id = ?
+	) ORDER BY CASE role WHEN 'acte' THEN 0 WHEN 'piece_jointe' THEN 1 WHEN 'derive' THEN 2 ELSE 3 END, ordre, id`, acteID, acteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Document{}
+	for rows.Next() {
+		var d Document
+		if err := rows.Scan(&d.ID, &d.ActeID, &d.SeanceID, &d.Ref, &d.Role, &d.Libelle, &d.Ordre, &d.Chemin,
+			&d.NomOrigine, &d.SHA256, &d.Taille, &d.FichierModifieLe, &d.Details, &d.ImporteLe, &d.Lie); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
 }
 
 // DocumentsEnAttente renvoie les documents de suivi dont l'acte est inconnu.
