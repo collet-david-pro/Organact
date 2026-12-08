@@ -42,6 +42,10 @@ export function CombinerActe(arg1, arg2, arg3) {
   return window['go']['app']['App']['CombinerActe'](arg1, arg2, arg3);
 }
 
+export function ConvertirDocument(arg1) {
+  return window['go']['app']['App']['ConvertirDocument'](arg1);
+}
+
 export function DefinirMotDePasse(arg1, arg2) {
   return window['go']['app']['App']['DefinirMotDePasse'](arg1, arg2);
 }
@@ -64,6 +68,10 @@ export function GetAppInfo() {
 
 export function GetCategories() {
   return window['go']['app']['App']['GetCategories']();
+}
+
+export function GetMoteurConversion() {
+  return window['go']['app']['App']['GetMoteurConversion']();
 }
 
 export function GetTableauDeBord() {

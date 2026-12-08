@@ -26,3 +26,16 @@ func (a *App) CombinerActe(acteID int64, documents []int64, pageDeGarde bool) (i
 	}
 	return a.ged.Combiner(acteID, documents, pageDeGarde)
 }
+
+// GetMoteurConversion renvoie le logiciel utilisé pour convertir les
+// documents Word en PDF (« Microsoft Word », « LibreOffice »), ou "".
+func (a *App) GetMoteurConversion() string { return a.conv.Moteur() }
+
+// ConvertirDocument convertit un document Word rangé en PDF.
+func (a *App) ConvertirDocument(id int64) (int64, error) {
+	if a.ged == nil {
+		return 0, errBase
+	}
+	pdf, _, err := a.ged.ConvertirDocument(id)
+	return pdf, err
+}

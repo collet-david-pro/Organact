@@ -19,6 +19,7 @@ import (
 	"sync"
 
 	"organact/internal/classement"
+	"organact/internal/conversion"
 	"organact/internal/demact"
 	"organact/internal/ged"
 	"organact/internal/pdftext"
@@ -27,8 +28,9 @@ import (
 	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// Version de l'application, reprise par le script de compilation.
-const Version = "0.1.0"
+// Version de l'application. La compilation d'une release la remplace par
+// le numéro du tag : -ldflags "-X organact/internal/app.Version=1.2.0".
+var Version = "0.1.0-dev"
 
 // App est le service unique lié à l'interface.
 type App struct {
@@ -38,6 +40,7 @@ type App struct {
 	st         *store.Store
 	ged        *ged.GED
 	erreur     string // erreur d'ouverture de la base, affichée par l'interface
+	conv       conversion.Convertisseur
 }
 
 // New crée le service. baseDir est le dossier de stockage.
@@ -65,6 +68,10 @@ func (a *App) ouvrir() error {
 		st.Close()
 		return err
 	}
+	// Conversion des documents Word avec Word ou LibreOffice, s'ils sont
+	// installés ; profil LibreOffice dans le dossier technique.
+	a.conv = conversion.Convertisseur{ProfilLibreOffice: filepath.Join(a.baseDir, store.DataDir, "libreoffice")}
+	g.SetConvertisseur(a.conv.VersPDF)
 	a.st, a.ged = st, g
 	return nil
 }

@@ -19,10 +19,16 @@ Logiciel de bureau pour **ranger et suivre les actes administratifs** des établ
 - **Pièces jointes** : le nombre annoncé dans l'acte est suivi, les pièces se déposent sur la fiche de l'acte (tout format).
 - **Recherche plein texte** dans les actes et tous leurs documents.
 - **Signer et annoter les PDF** : signatures enregistrées en PNG transparent (protégées par un mot de passe pour l'ajout et la suppression), placées à la souris, texte libre, date du jour. Le résultat est une copie rangée à côté de l'original, qui n'est jamais modifié.
+- **Documents Word** : conservés tels quels et convertis automatiquement en PDF quand Microsoft Word ou LibreOffice est installé sur le poste.
+- **Suivi de l'affichage** : importé, affichable (d'après le menu « Actes affichables » de Dém'Act), affiché (date et mode) ; propositions de statut d'après les documents et l'export CSV de Dém'Act.
 - **PDF combiné en un clic** : l'acte, ses pièces jointes (ou leur version signée) et ses documents de suivi dans un seul PDF, avec page de garde, sommaire et signets.
 - **Base locale SQLite**, sauvegardée automatiquement à chaque ouverture ; un fichier `acte.json` dans chaque dossier d'acte permet de la reconstruire.
 
-À venir : suivi de l'affichage des actes, PDF combiné d'une séance, conversion des documents Word, contrôle d'intégrité du dossier, sauvegarde complète.
+À venir : PDF combiné d'une séance, contrôle d'intégrité du dossier, sauvegarde complète.
+
+## Installation
+
+Téléchargez `organact-windows-amd64.zip` dans les [releases](../../releases), décompressez-le dans un dossier dédié et lancez `organact.exe`. Voir [LISEZMOI.txt](LISEZMOI.txt).
 
 ## Technique
 
@@ -47,6 +53,7 @@ internal/classement/    proposition de catégorie
 internal/store/         base SQLite (schéma, migrations, sauvegardes, verrou)
 internal/ged/           rangement des documents dans le dossier de stockage
 internal/pdfgen/        PDF combiné (fusion, images, page de garde, signets)
+internal/conversion/    conversion Word → PDF (Microsoft Word ou LibreOffice)
 internal/app/           services exposés à l'interface
 frontend/               interface Svelte
 ```
@@ -60,7 +67,10 @@ make install-deps   # dépendances Go et npm
 make dev            # lancement avec rechargement à chaud
 make test           # tests Go
 make check          # vérification des types de l'interface
-make build          # compilation
+make build          # compilation locale
+
+# Publication : un tag v* déclenche la compilation Windows et la release GitHub.
+git tag v0.1.0 && git push origin v0.1.0
 ```
 
 Les tests n'utilisent que des **données fictives**. Un test complémentaire lit des documents réels placés dans `donnees_test/` : ce dossier n'est jamais publié, et le test est ignoré en son absence.

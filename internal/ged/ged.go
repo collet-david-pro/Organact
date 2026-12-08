@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"organact/internal/classement"
+	"organact/internal/conversion"
 	"organact/internal/demact"
 	"organact/internal/pdftext"
 	"organact/internal/store"
@@ -58,6 +59,7 @@ type GED struct {
 	root       string
 	classement classement.Config
 	analyser   Analyseur
+	convertir  Convertisseur // nil : pas de conversion des documents Word
 }
 
 // New crée la GED et pose les catégories par défaut d'une base neuve.
@@ -244,7 +246,7 @@ func (g *GED) importerActe(a *analyse) (Resultat, error) {
 		if err != nil {
 			return err
 		}
-		if err := g.insererDocument(q, acte.ID, store.RoleActe, "Acte", 0, dest, filepath.Base(a.Chemin), a.sha, "{}", a.doc.Texte); err != nil {
+		if _, err := g.insererDocument(q, acte.ID, store.RoleActe, "Acte", 0, dest, filepath.Base(a.Chemin), a.sha, "{}", a.doc.Texte); err != nil {
 			return err
 		}
 		return store.Journaliser(q, "import", acte.ID, "acte importé depuis "+a.Chemin)
@@ -385,8 +387,10 @@ func (g *GED) ajouterPJ(acte *store.Acte, chemin string) Resultat {
 			texte = strings.Join(lines, "\n")
 		}
 	}
+	var pjID int64
 	err = g.st.Tx(func(q store.Q) error {
-		if err := g.insererDocument(q, acte.ID, store.RolePieceJointe, libelle, ordre, dest, filepath.Base(chemin), sha, "{}", texte); err != nil {
+		var err error
+		if pjID, err = g.insererDocument(q, acte.ID, store.RolePieceJointe, libelle, ordre, dest, filepath.Base(chemin), sha, "{}", texte); err != nil {
 			return err
 		}
 		return store.Journaliser(q, "piece_jointe", acte.ID, "pièce jointe ajoutée : "+filepath.Base(chemin))
@@ -396,8 +400,17 @@ func (g *GED) ajouterPJ(acte *store.Acte, chemin string) Resultat {
 		return Resultat{Statut: ResErreur, Message: err.Error()}
 	}
 	msg := "pièce jointe n° " + fmt.Sprint(ordre) + " ajoutée"
-	if ext == ".doc" || ext == ".docx" || ext == ".odt" {
-		msg += " ; document Word : convertissez-le en PDF pour l'intégrer aux PDF générés"
+	if conversion.Convertible(chemin) {
+		// Le document est conservé tel quel (GED) ; sa version PDF, rangée à
+		// côté, est celle qui entre dans les PDF générés.
+		switch _, moteur, err := g.ConvertirDocument(pjID); {
+		case err == nil:
+			msg += ", convertie en PDF avec " + moteur
+		case g.convertir == nil || errors.Is(err, conversion.ErrIndisponible):
+			msg += " ; document Word : convertissez-le en PDF pour l'intégrer aux PDF générés"
+		default:
+			msg += " ; conversion en PDF impossible (" + err.Error() + ")"
+		}
 	}
 	return Resultat{Statut: ResPJ, ActeID: acte.ID, Message: msg}
 }
@@ -533,12 +546,13 @@ func (g *GED) completerDocument(d *store.Document, abs, nomOrigine, sha, details
 	return nil
 }
 
-func (g *GED) insererDocument(q store.Q, acteID int64, role, libelle string, ordre int, abs, nomOrigine, sha, details, texte string) error {
+func (g *GED) insererDocument(q store.Q, acteID int64, role, libelle string, ordre int, abs, nomOrigine, sha, details, texte string) (int64, error) {
 	d := &store.Document{ActeID: acteID, Role: role, Libelle: libelle, Ordre: ordre}
 	if err := g.completerDocument(d, abs, nomOrigine, sha, details); err != nil {
-		return err
+		return 0, err
 	}
-	return store.InsertDocument(q, d, texte)
+	err := store.InsertDocument(q, d, texte)
+	return d.ID, err
 }
 
 func remplirActe(a *store.Acte, ac *demact.Acte) {

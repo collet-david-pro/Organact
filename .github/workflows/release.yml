@@ -1,0 +1,103 @@
+name: Release
+
+# Publie une release GitHub au push d'un tag v* (ex. : git tag v0.1.0 puis
+# git push origin v0.1.0). Windows x64 uniquement.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Compilation Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v')
+          "VERSION=$v" >> $env:GITHUB_OUTPUT
+
+      # main.go intègre frontend/dist (//go:embed) : un fichier vide permet de
+      # compiler avant que l'interface ne soit construite par wails build.
+      - name: Prepare frontend/dist
+        shell: pwsh
+        run: New-Item -ItemType File -Force frontend/dist/.gitkeep | Out-Null
+
+      - name: Go tests
+        run: go test ./internal/...
+
+      # -webview2 error : si WebView2 manque sur un poste, message clair, jamais
+      # d'installation proposée (aucun accès réseau).
+      - name: Build
+        run: wails build -clean -trimpath -webview2 error -ldflags "-X organact/internal/app.Version=${{ steps.version.outputs.VERSION }}" -o organact.exe
+
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path build/bin/organact.exe, LISEZMOI.txt -DestinationPath organact-windows-amd64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: organact-windows-amd64
+          path: organact-windows-amd64.zip
+
+  release:
+    name: Publication
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: organact-windows-amd64
+          path: release-files
+
+      - name: Notes de version
+        run: |
+          cat > release_notes.md << 'EOF2'
+          # Organ'act ${{ github.ref_name }}
+
+          ## Fichier disponible
+
+          - **organact-windows-amd64.zip** : l'exécutable `organact.exe` et la notice `LISEZMOI.txt`.
+
+          ## Installation
+
+          1. Créez un dossier dédié et décompressez-y l'archive.
+          2. Double-cliquez sur `organact.exe`. Rien d'autre à installer.
+
+          Windows peut afficher une alerte car l'exécutable n'est pas signé :
+          « Informations complémentaires », puis « Exécuter quand même ».
+
+          ## Mise à jour
+
+          Fermez Organ'act, puis remplacez `organact.exe` dans le même dossier. Les données
+          (`Actes\` et `organact_donnees\`) sont conservées ; la base est sauvegardée
+          automatiquement à l'ouverture.
+          EOF2
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-files/*
+          body_path: release_notes.md
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}

@@ -5,6 +5,7 @@ go 1.26.0
 require github.com/ledongthuc/pdf v0.0.0-20261125152515-e8918f005efa
 
 require (
+	github.com/go-ole/go-ole v1.3.0
 	github.com/pdfcpu/pdfcpu v0.16.4
 	github.com/phpdave11/gofpdf v1.4.2
 	github.com/wailsapp/wails/v2 v2.16.0
@@ -17,7 +18,6 @@ require (
 	github.com/bep/debounce v1.2.1 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
-	github.com/go-ole/go-ole v1.3.0 // indirect
 	github.com/godbus/dbus/v5 v5.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/gorilla/websocket v1.5.3 // indirect

@@ -1,0 +1,33 @@
+ORGAN'ACT
+Rangement et suivi des actes administratifs issus de Dém'Act
+==============================================================
+
+INSTALLATION
+  1. Créez un dossier dédié (par exemple C:\Organact\ ou un dossier de
+     l'espace de travail du secrétariat) et copiez-y organact.exe.
+  2. Double-cliquez sur organact.exe. Rien d'autre à installer, aucun droit
+     administrateur nécessaire.
+
+  Au premier lancement, Windows peut afficher « Windows a protégé votre
+  ordinateur » : l'exécutable n'est pas signé. Cliquez sur « Informations
+  complémentaires », puis « Exécuter quand même ».
+
+OÙ SONT LES DONNÉES ?
+  Tout est rangé dans le dossier du logiciel :
+    Actes\              les documents, classés par année et par catégorie
+    organact_donnees\   (masqué) la base, ses sauvegardes automatiques,
+                        les images de signature
+
+  Pour sauvegarder, copiez le dossier complet sur un autre support.
+  Pour changer de poste, déplacez le dossier complet.
+
+CONFIDENTIALITÉ
+  Organ'act fonctionne entièrement hors ligne : aucune donnée ne quitte le
+  poste, aucune connexion à internet n'est faite.
+
+PRÉREQUIS
+  Windows 10 ou 11 (64 bits) avec WebView2 (présent par défaut).
+  Facultatif : Microsoft Word ou LibreOffice, pour convertir automatiquement
+  les pièces jointes Word en PDF.
+
+Logiciel libre sous licence MIT.

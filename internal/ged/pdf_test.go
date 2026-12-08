@@ -96,3 +96,38 @@ func TestDeriveEtCombine(t *testing.T) {
 		t.Error("un document Word ne doit pas entrer dans le PDF combiné")
 	}
 }
+
+func TestConversionWord(t *testing.T) {
+	e := newEnv(t)
+	e.importer(e.vraiPDF("2025-2026_5_0999999Z.pdf"))
+	e.doc["2025-2026_5_0999999Z.pdf"] = acteDoc("5", "Budget initial", "", 2)
+	e.importer(filepath.Join(e.src, "2025-2026_5_0999999Z.pdf"))
+	a, _ := store.ActeParRef(e.st.DB(), uai, "2025-2026", "5")
+	if a == nil {
+		t.Fatal("acte non importé")
+	}
+
+	// Sans convertisseur : avertissement.
+	res := e.g.AjouterPiecesJointes(a.ID, []string{e.fichier("Annexe.docx", nil)})
+	if !strings.Contains(res[0].Message, "convertissez-le en PDF") {
+		t.Errorf("sans convertisseur : %v", res)
+	}
+
+	// Avec un convertisseur : le PDF est rangé à côté du document Word.
+	pdf, _ := os.ReadFile(e.vraiPDF("converti.pdf"))
+	e.g.SetConvertisseur(func(string) ([]byte, string, error) { return pdf, "Microsoft Word", nil })
+	res = e.g.AjouterPiecesJointes(a.ID, []string{e.fichier("Convention.docx", nil)})
+	if !strings.Contains(res[0].Message, "convertie en PDF avec Microsoft Word") {
+		t.Fatalf("avec convertisseur : %v", res)
+	}
+	docs, _ := store.DocumentsActe(e.st.DB(), a.ID)
+	var trouve bool
+	for _, d := range docs {
+		if d.Role == store.RoleDerive && strings.HasSuffix(d.Chemin, "PJ 2 - Convention.pdf") && d.Libelle == "Convention (PDF)" {
+			trouve = true
+		}
+	}
+	if !trouve {
+		t.Errorf("PDF converti absent : %+v", docs)
+	}
+}

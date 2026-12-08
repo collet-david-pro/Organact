@@ -1,7 +1,7 @@
 <script lang="ts">
   // Fiche d'un acte : informations lues dans Dém'Act, catégorie, documents
   // rangés, et ajout des pièces jointes (glisser-déposer ou sélection).
-  import { ArrowDown, ArrowLeft, ArrowUp, Ban, Check, ExternalLink, FileStack, FileText, FolderOpen, Lightbulb, Loader2, Megaphone, Paperclip, PenLine, RotateCcw, Upload } from '@lucide/svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, Ban, Check, ExternalLink, FileStack, FileText, FileType2, FolderOpen, Lightbulb, Loader2, Megaphone, Paperclip, PenLine, RotateCcw, Upload } from '@lucide/svelte'
   import { onDestroy, onMount } from 'svelte'
   import { Api, badgesStatut, dateFr, emetteurs, modesAffichage, statuts, type Categorie, type Fiche } from '../lib/api'
   import AffichageDialog from '../lib/components/AffichageDialog.svelte'
@@ -111,6 +111,25 @@
   }
   const acteIdNum = id
 
+  // Conversion des documents Word (avec Word ou LibreOffice, s'ils sont installés).
+  let moteur = $state('')
+  void Api.GetMoteurConversion().then((m) => (moteur = m))
+  let conversionEnCours = $state(0)
+  const convertible = (nom: string) => /\.(docx?|odt|rtf)$/i.test(nom)
+  async function convertir(docId: number) {
+    conversionEnCours = docId
+    try {
+      await Api.ConvertirDocument(docId)
+      notify(`Converti en PDF avec ${moteur}`)
+      await charger()
+    } catch (e) {
+      notify(String(e), 'error')
+    } finally {
+      conversionEnCours = 0
+    }
+  }
+  const convertis = $derived(new Set((fiche?.documents ?? []).filter((d) => d.role === 'derive').map((d) => Number(d.infos?.source))))
+
   // Suivi de l'affichage.
   let affichageOuvert = $state(false)
   async function statut(s: string, date = '', mode = '') {
@@ -196,6 +215,16 @@
                   {#if d.infos?.decision}<p class="mt-0.5 pl-6 text-[12px]">Décision : <span class="font-medium">{d.infos.decision}</span></p>{/if}
                 </td>
                 <td class="w-24 text-right whitespace-nowrap">
+                  {#if convertible(d.nom) && !convertis.has(d.id)}
+                    <button
+                      class="btn btn-ghost btn-icon btn-sm"
+                      disabled={!moteur || conversionEnCours !== 0}
+                      title={moteur ? `Convertir en PDF avec ${moteur}` : 'Conversion impossible : ni Word ni LibreOffice sur ce poste'}
+                      onclick={() => convertir(d.id)}
+                    >
+                      {#if conversionEnCours === d.id}<Loader2 size={14} class="animate-spin" />{:else}<FileType2 size={14} />{/if}
+                    </button>
+                  {/if}
                   {#if d.nom.toLowerCase().endsWith('.pdf') && d.role !== 'combine'}
                     <button class="btn btn-ghost btn-icon btn-sm" title="Signer, annoter (crée une copie)" onclick={() => navigate('editeur', { acteId: id, documentId: d.id })}><PenLine size={14} /></button>
                   {/if}
@@ -296,7 +325,7 @@
         <input type="checkbox" bind:checked={c.coche} disabled={!c.integrable} />
         <div class="min-w-0 flex-1">
           <p class="truncate text-[13px]">{c.titre}</p>
-          {#if !c.integrable}<p class="text-[11.5px] text-warning">Format non intégrable : convertissez-le en PDF</p>{/if}
+          {#if !c.integrable}<p class="text-[11.5px] text-warning">Format non intégrable : convertissez-le en PDF depuis la liste des documents</p>{/if}
         </div>
         <button class="btn btn-ghost btn-icon btn-sm" disabled={i === 0} onclick={() => deplacer(i, -1)} aria-label="Monter"><ArrowUp size={14} /></button>
         <button class="btn btn-ghost btn-icon btn-sm" disabled={i === choix.length - 1} onclick={() => deplacer(i, 1)} aria-label="Descendre"><ArrowDown size={14} /></button>

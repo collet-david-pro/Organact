@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"organact/internal/pdfgen"
+	"organact/internal/pdftext"
 	"organact/internal/store"
 )
 
@@ -24,39 +25,44 @@ const RoleCombine = "combine"
 // à côté de l'original, qui n'est pas touché. description résume les
 // modifications (« signature de Camille Martin, texte »).
 func (g *GED) EnregistrerDerive(sourceID int64, data []byte, description string) (int64, error) {
-	if len(data) < 5 || string(data[:5]) != "%PDF-" {
-		return 0, errors.New("le document produit n'est pas un PDF")
-	}
-	q := g.st.DB()
-	src, err := store.DocumentParID(q, sourceID)
+	src, err := store.DocumentParID(g.st.DB(), sourceID)
 	if err != nil || src == nil {
 		return 0, errors.Join(errors.New("document d'origine introuvable"), err)
+	}
+	return g.rangerDerive(src, data, " - signé", " (signé)", description, "")
+}
+
+// rangerDerive range un PDF tiré d'un document (copie signée, conversion
+// d'un document Word) à côté de lui, avec un nom et un libellé suffixés.
+func (g *GED) rangerDerive(src *store.Document, data []byte, suffixeNom, suffixeLibelle, description, texte string) (int64, error) {
+	if len(data) < 5 || string(data[:5]) != "%PDF-" {
+		return 0, errors.New("le document produit n'est pas un PDF")
 	}
 	if src.ActeID == 0 {
 		return 0, errors.New("le document d'origine n'est rattaché à aucun acte")
 	}
 	base := strings.TrimSuffix(path.Base(src.Chemin), path.Ext(src.Chemin))
-	dest, err := g.copier(data, path.Join(path.Dir(src.Chemin), base+" - signé.pdf"))
+	dest, err := g.copier(data, path.Join(path.Dir(src.Chemin), base+suffixeNom+".pdf"))
 	if err != nil {
 		return 0, err
 	}
 	sum := sha256.Sum256(data)
-	details, _ := json.Marshal(map[string]any{"source": sourceID, "modifications": description})
+	details, _ := json.Marshal(map[string]any{"source": src.ID, "modifications": description})
 	libelle := src.Libelle
 	if libelle == "" || src.Role == store.RoleActe {
 		libelle = base
 	}
 	var id int64
 	err = g.st.Tx(func(q store.Q) error {
-		d := &store.Document{ActeID: src.ActeID, Role: store.RoleDerive, Libelle: libelle + " (signé)", Ordre: src.Ordre}
+		d := &store.Document{ActeID: src.ActeID, Role: store.RoleDerive, Libelle: libelle + suffixeLibelle, Ordre: src.Ordre}
 		if err := g.completerDocument(d, dest, path.Base(src.Chemin), hex.EncodeToString(sum[:]), string(details)); err != nil {
 			return err
 		}
-		if err := store.InsertDocument(q, d, ""); err != nil {
+		if err := store.InsertDocument(q, d, texte); err != nil {
 			return err
 		}
 		id = d.ID
-		return store.Journaliser(q, "modification", src.ActeID, fmt.Sprintf("copie modifiée de %s : %s", path.Base(src.Chemin), description))
+		return store.Journaliser(q, "derive", src.ActeID, fmt.Sprintf("%s tiré de %s : %s", path.Base(dest), path.Base(src.Chemin), description))
 	})
 	if err != nil {
 		os.Remove(dest)
@@ -64,6 +70,39 @@ func (g *GED) EnregistrerDerive(sourceID int64, data []byte, description string)
 	}
 	_ = g.EcrireManifeste(src.ActeID)
 	return id, nil
+}
+
+// Convertisseur transforme un document bureautique en PDF (voir le
+// paquet conversion) ; il renvoie le PDF et le moteur utilisé.
+type Convertisseur func(chemin string) (pdf []byte, moteur string, err error)
+
+// SetConvertisseur active la conversion automatique des documents Word.
+func (g *GED) SetConvertisseur(c Convertisseur) { g.convertir = c }
+
+// ConvertirDocument convertit en PDF un document bureautique rangé et range
+// le PDF à côté. Renvoie l'identifiant du PDF.
+func (g *GED) ConvertirDocument(docID int64) (int64, string, error) {
+	if g.convertir == nil {
+		return 0, "", errors.New("conversion indisponible")
+	}
+	src, err := store.DocumentParID(g.st.DB(), docID)
+	if err != nil || src == nil {
+		return 0, "", errors.Join(errors.New("document introuvable"), err)
+	}
+	data, moteur, err := g.convertir(filepath.Join(g.root, filepath.FromSlash(src.Chemin)))
+	if err != nil {
+		return 0, moteur, err
+	}
+	texte := ""
+	if pages, err := pdftext.PagesFromBytes(data); err == nil {
+		var lines []string
+		for _, p := range pages {
+			lines = append(lines, p...)
+		}
+		texte = strings.Join(lines, "\n")
+	}
+	id, err := g.rangerDerive(src, data, "", " (PDF)", "conversion avec "+moteur, texte)
+	return id, moteur, err
 }
 
 // Combiner produit le PDF combiné d'un acte à partir des documents choisis,

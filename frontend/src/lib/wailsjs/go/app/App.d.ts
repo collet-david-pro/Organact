@@ -25,6 +25,8 @@ export function ChoisirPiecesJointes():Promise<Array<string>>;
 
 export function CombinerActe(arg1:number,arg2:Array<number>,arg3:boolean):Promise<number>;
 
+export function ConvertirDocument(arg1:number):Promise<number>;
+
 export function DefinirMotDePasse(arg1:string,arg2:string):Promise<void>;
 
 export function EnregistrerCopieModifiee(arg1:number,arg2:string,arg3:string):Promise<number>;
@@ -36,6 +38,8 @@ export function GetAnnees():Promise<Array<string>>;
 export function GetAppInfo():Promise<app.AppInfo>;
 
 export function GetCategories():Promise<Array<store.Categorie>>;
+
+export function GetMoteurConversion():Promise<string>;
 
 export function GetTableauDeBord():Promise<app.TableauDeBord>;
 
