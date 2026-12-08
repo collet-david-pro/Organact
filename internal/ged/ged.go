@@ -57,7 +57,8 @@ func AnalyseurPDF(path string, data []byte) (*demact.Document, error) {
 type GED struct {
 	st         *store.Store
 	root       string
-	classement classement.Config
+	classement classement.Config // règles en vigueur (catégories de la base)
+	defaut     classement.Config // règles d'origine
 	analyser   Analyseur
 	convertir  Convertisseur // nil : pas de conversion des documents Word
 }
@@ -67,7 +68,11 @@ func New(st *store.Store, cfg classement.Config) (*GED, error) {
 	if err := store.InitCategories(st.DB(), cfg.Categories); err != nil {
 		return nil, err
 	}
-	return &GED{st: st, root: st.Root(), classement: cfg, analyser: AnalyseurPDF}, nil
+	g := &GED{st: st, root: st.Root(), defaut: cfg, analyser: AnalyseurPDF}
+	if err := g.chargerClassement(); err != nil {
+		return nil, err
+	}
+	return g, nil
 }
 
 // Statuts d'un résultat d'import.

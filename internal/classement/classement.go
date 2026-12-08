@@ -24,8 +24,8 @@ const ARanger = "À ranger"
 // reconnaît pas « données »). Un mot-clé de plusieurs mots reconnaît
 // l'expression.
 type Regle struct {
-	Categorie string
-	MotsCles  []string
+	Categorie string   `json:"categorie"`
+	MotsCles  []string `json:"motsCles"`
 }
 
 // Modele décrit un modèle d'acte Dém'Act dont l'objet est générique : la
@@ -33,25 +33,70 @@ type Regle struct {
 // catégories si la liste est vide), et à défaut c'est Defaut. Sans
 // LireDeliberation, la catégorie est toujours Defaut.
 type Modele struct {
-	Objet            string
-	Defaut           string
-	LireDeliberation bool
-	Possibles        []string
+	Objet            string   `json:"objet"`
+	Defaut           string   `json:"defaut"`
+	LireDeliberation bool     `json:"lireDeliberation"`
+	Possibles        []string `json:"possibles"`
 }
 
 // Config est l'ensemble des règles de classement.
 type Config struct {
-	Categories []string
-	Regles     []Regle  // évaluées dans l'ordre : la première qui répond gagne
-	Generiques []Modele // modèles dont l'objet ne dit pas la catégorie
+	Categories []string `json:"categories"`
+	Regles     []Regle  `json:"regles"`     // évaluées dans l'ordre : la première qui répond gagne
+	Generiques []Modele `json:"generiques"` // modèles dont l'objet ne dit pas la catégorie
+}
+
+// RenommerCategorie reporte le nouveau nom d'une catégorie dans les règles.
+func (c *Config) RenommerCategorie(ancien, nouveau string) {
+	for i := range c.Regles {
+		if c.Regles[i].Categorie == ancien {
+			c.Regles[i].Categorie = nouveau
+		}
+	}
+	for i := range c.Generiques {
+		m := &c.Generiques[i]
+		if m.Defaut == ancien {
+			m.Defaut = nouveau
+		}
+		for j := range m.Possibles {
+			if m.Possibles[j] == ancien {
+				m.Possibles[j] = nouveau
+			}
+		}
+	}
+	for i := range c.Categories {
+		if c.Categories[i] == ancien {
+			c.Categories[i] = nouveau
+		}
+	}
+}
+
+// SupprimerCategorie retire une catégorie des règles ; les modèles qui y
+// renvoyaient renvoient vers remplacement.
+func (c *Config) SupprimerCategorie(nom, remplacement string) {
+	regles := c.Regles[:0]
+	for _, r := range c.Regles {
+		if r.Categorie != nom {
+			regles = append(regles, r)
+		}
+	}
+	c.Regles = regles
+	for i := range c.Generiques {
+		m := &c.Generiques[i]
+		if m.Defaut == nom {
+			m.Defaut = remplacement
+		}
+		m.Possibles = slices.DeleteFunc(m.Possibles, func(p string) bool { return p == nom })
+	}
+	c.Categories = slices.DeleteFunc(c.Categories, func(p string) bool { return p == nom })
 }
 
 // Resultat est une proposition de classement.
 type Resultat struct {
-	Categorie string
+	Categorie string `json:"categorie"`
 	// Raison explique la proposition à l'utilisateur (« mot "convention"
 	// dans la délibération »).
-	Raison string
+	Raison string `json:"raison"`
 }
 
 // Defaut renvoie la configuration d'origine.

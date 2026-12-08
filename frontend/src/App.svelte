@@ -1,6 +1,6 @@
 <script lang="ts">
   // Structure de l'application : menu latéral, barre supérieure et page courante.
-  import { DatabaseZap, FilePlus2, Files, FolderKanban, Info, LayoutDashboard, Moon, PenLine, Power, Sun } from '@lucide/svelte'
+  import { DatabaseZap, FilePlus2, Files, FolderKanban, Info, LayoutDashboard, Moon, PenLine, Power, Settings, Sun } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { Api } from './lib/api'
   import Toasts from './lib/components/Toasts.svelte'
@@ -11,6 +11,7 @@
   import Actes from './pages/Actes.svelte'
   import Ajout from './pages/Ajout.svelte'
   import Editeur from './pages/Editeur.svelte'
+  import Parametres from './pages/Parametres.svelte'
   import Signatures from './pages/Signatures.svelte'
 
   type NavItem = { page: Page; label: string; icon: Component<{ size?: number; class?: string }> }
@@ -27,6 +28,7 @@
       title: 'Outils',
       items: [
         { page: 'signatures', label: 'Signatures', icon: PenLine },
+        { page: 'parametres', label: 'Paramètres', icon: Settings },
         { page: 'apropos', label: 'À propos', icon: Info },
       ],
     },
@@ -39,6 +41,7 @@
     acte: Acte,
     editeur: Editeur,
     signatures: Signatures,
+    parametres: Parametres,
     apropos: About,
   }
   const CurrentPage = $derived(pages[route.page])

@@ -4,8 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"regexp"
 	"strings"
 )
+
+var reUAI = regexp.MustCompile(`^\d{7}[A-Z]$`)
 
 // Rôles des documents.
 const (

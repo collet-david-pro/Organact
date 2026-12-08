@@ -1,6 +1,6 @@
 // État global de l'interface (runes Svelte 5) : navigation, notifications et thème.
 
-export type Page = 'accueil' | 'ajout' | 'actes' | 'acte' | 'editeur' | 'signatures' | 'apropos'
+export type Page = 'accueil' | 'ajout' | 'actes' | 'acte' | 'editeur' | 'signatures' | 'parametres' | 'apropos'
 
 export type RouteParams = { acteId?: number; documentId?: number; pjManquantes?: boolean; statut?: string }
 

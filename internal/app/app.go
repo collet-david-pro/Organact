@@ -263,7 +263,11 @@ func (a *App) analyser(path string) Analyse {
 				res.DateSeance = ac.Seance.ReunieLe.Format("02/01/2006")
 			}
 		}
-		r := a.classement.Classer(ac.Objet, ac.Deliberation)
+		cfg := a.classement
+		if a.ged != nil {
+			cfg = a.ged.Classement() // règles enregistrées dans les paramètres
+		}
+		r := cfg.Classer(ac.Objet, ac.Deliberation)
 		res.Theme, res.ThemeRaison = r.Categorie, r.Raison
 	case doc.Recepisse != nil:
 		res.Objet = doc.Recepisse.Objet
