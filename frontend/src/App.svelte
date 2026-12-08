@@ -1,8 +1,9 @@
 <script lang="ts">
   // Structure de l'application : menu latéral, barre supérieure et page courante.
-  import { DatabaseZap, FilePlus2, Files, FolderKanban, Info, LayoutDashboard, Moon, PenLine, Power, Settings, Sun } from '@lucide/svelte'
+  import { DatabaseZap, FilePlus2, Files, Info, LayoutDashboard, Moon, PenLine, Power, Settings, Sun } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { Api } from './lib/api'
+  import logo from './assets/logo.svg'
   import Toasts from './lib/components/Toasts.svelte'
   import { navigate, route, setTheme, theme, type Page } from './lib/state.svelte'
   import About from './pages/About.svelte'
@@ -61,7 +62,7 @@
 <div class="flex h-screen overflow-hidden">
   <aside class="flex w-60 shrink-0 flex-col bg-sidebar text-sidebar-text">
     <div class="flex items-center gap-2.5 px-5 pt-4 pb-3">
-      <div class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-sidebar-accent text-white shadow-sm"><FolderKanban size={18} /></div>
+      <img src={logo} alt="" class="size-9 shrink-0 rounded-[10px] shadow-sm" />
       <div class="min-w-0 leading-tight">
         <p class="truncate text-[14px] font-semibold text-white">Organ'act</p>
         <p class="truncate text-[11.5px] text-sidebar-text/70">Actes Dém'Act</p>

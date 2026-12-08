@@ -1,68 +1,152 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" alt="Logo d'Organ'act : un dossier validé d'où dépasse un document" width="96">
+
 # Organ'act
 
-<!-- hub:accroche -->
-Ranger, classer et suivre les actes administratifs d'un établissement scolaire issus de Dém'Act, hors ligne.
-<!-- /hub:accroche -->
+<!-- hub:accroche -->Ranger, classer et suivre les actes administratifs d'un établissement scolaire issus de Dém'Act, hors ligne.<!-- /hub:accroche -->
+
+![Version](https://img.shields.io/badge/version-0.1.0--beta-4f46e5)
+![Windows](https://img.shields.io/badge/Windows-x64-0078d4)
+![Hors ligne](https://img.shields.io/badge/internet-aucun-0e8a5f)
+![Licence MIT](https://img.shields.io/badge/licence-MIT-667085)
+
+[Télécharger la dernière version](https://github.com/collet-david-pro/Organact/releases) ·
+[Notice d'installation](LISEZMOI.txt)
+
+![Accueil d'Organ'act : actes rangés, actes à afficher, pièces jointes à fournir et répartition par catégorie](docs/images/couverture.png)
+
+</div>
+
+---
 
 ## Le problème
 
 <!-- hub:probleme -->
-Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans Dém'Act, l'application de l'Éducation nationale. Une fois téléchargés, les PDF des actes, leurs pièces jointes, les récépissés et les bordereaux des autorités de contrôle finissent dans des dossiers rangés à la main. Retrouver un acte, savoir s'il a été affiché ou vérifier qu'il ne manque pas une pièce jointe devient vite laborieux. Dém'Act ne conserve pas d'archive exploitable et sa recherche est limitée à 50 résultats.
+
+Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans Dém'Act, l'application de l'Éducation nationale. Une fois téléchargés, les PDF des actes, leurs pièces jointes, les récépissés et les bordereaux des autorités de contrôle finissent dans des dossiers rangés à la main. Retrouver un acte, savoir s'il a été affiché ou vérifier qu'il ne manque pas une pièce jointe devient vite laborieux. Dém'Act ne conserve pas d'archive exploitable et sa recherche s'arrête à 50 résultats. Organ'act prend le relais : il lit les documents, les range et garde le fil de chaque acte.
+
 <!-- /hub:probleme -->
 
-## Fonctionnalités
+## ✨ Fonctionnalités
 
 <!-- hub:fonctionnalites -->
-- **Lecture automatique des actes** : on dépose les PDF téléchargés depuis Dém'Act ; l'année, le numéro, la séance, l'émetteur, le vote et le nombre de pièces jointes sont reconnus.
-- **Classement par catégorie** : une catégorie est proposée (Budget, Conventions, Voyages scolaires…) et les fichiers sont rangés dans `Actes/année/catégorie/numéro - titre/`. Catégories et règles de classement sont modifiables.
-- **Documents de suivi rattachés** : récépissés de transmission, accusés de réception et bordereaux d'instruction rejoignent automatiquement leur acte ; les observations des autorités de contrôle s'affichent sur la fiche.
-- **Pièces jointes demandées** : le nombre annoncé dans l'acte est suivi, les actes incomplets sont signalés. Tout format est conservé ; les documents Word sont convertis en PDF quand Word ou LibreOffice est installé.
-- **Signature et annotation des PDF** : signatures enregistrées en image PNG (protégées par un mot de passe), placées à la souris, texte libre. Le résultat est une copie : l'original n'est jamais modifié.
-- **PDF combiné en un clic** : l'acte et ses pièces jointes dans un seul PDF, avec page de garde, sommaire et signets.
-- **Suivi de l'affichage** : importé, affichable, affiché (date et mode), avec des propositions tirées des documents et de l'export CSV de Dém'Act.
-- **Recherche plein texte** dans les actes et tous leurs documents, sans limite de résultats.
-- **Hors ligne et portable** : un seul exécutable Windows, sans installation ; aucune donnée ne quitte le poste.
+
+- **Lecture automatique** : on dépose les PDF téléchargés depuis Dém'Act, Organ'act reconnaît l'année, le numéro, la séance, l'émetteur, le vote et le nombre de pièces jointes.
+- **Rangement par catégorie** : une catégorie est proposée (Budget, Conventions, Voyages scolaires…) et chaque acte a son dossier, visible dans l'Explorateur.
+- **Pièces jointes réclamées** : le nombre annoncé dans l'acte est suivi, les actes incomplets sont signalés.
+- **Signature des contrats** : signatures enregistrées en image, posées à la souris ; l'original n'est jamais modifié.
+- **Dossier complet en un clic** : l'acte et ses pièces dans un seul PDF, avec page de garde et sommaire.
+- **Suivi de l'affichage** : importé, affichable, affiché, avec des propositions tirées des documents.
+- **Tout se retrouve** : recherche dans le texte de tous les documents, sans limite de résultats.
+- **Hors ligne et sans installation** : un seul fichier `.exe` ; aucune donnée ne quitte le poste.
+
+### En détail
+
+| | |
+|---|---|
+| **Documents reconnus** | Actes du conseil d'administration, de la commission permanente et du chef d'établissement (rectificatifs compris), récépissés de transmission, accusés de réception, bordereaux d'instruction avec décision et observations, export CSV de Dém'Act |
+| **Ajout** | Plusieurs PDF ou un dossier entier d'un coup, tableau récapitulatif avant enregistrement, doublons écartés, documents de suivi rattachés automatiquement à leur acte (ou mis en attente) |
+| **Rangement** | `Actes/année/catégorie/numéro - titre/`, copies en lecture seule, originaux intacts, catégories et règles de classement modifiables, plusieurs établissements possibles (cité scolaire) |
+| **Pièces jointes** | Tout format conservé ; documents Word convertis en PDF quand Microsoft Word ou LibreOffice est installé |
+| **PDF** | Affichage, signature et texte libre (copie « signée » à côté de l'original), PDF combiné avec page de garde, sommaire et signets |
+| **Suivi** | Statuts importé, affichable, affiché (date et mode : affichage, publication, notification) ou classé sans suite ; actions sur plusieurs actes à la fois |
+| **Données** | Base locale sauvegardée à chaque ouverture, fichier `acte.json` dans chaque dossier, verrou contre l'ouverture simultanée sur deux postes |
+| **Confort** | Mode clair ou sombre, accueil avec ce qui reste à faire, glisser-déposer depuis l'Explorateur |
+
 <!-- /hub:fonctionnalites -->
 
-## Stack technique
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/app-actes.png" alt="Liste des actes avec leur catégorie, leurs pièces jointes et leur statut d'affichage"><br><sub>Liste des actes</sub></td>
+    <td align="center"><img src="docs/images/app-fiche-acte.png" alt="Fiche d'un acte : pièces jointes, documents rangés, suivi et séance"><br><sub>Fiche d'un acte</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/app-ajout.png" alt="Ajout en masse : actes reconnus et catégorie proposée pour chacun"><br><sub>Ajout en masse</sub></td>
+    <td align="center"><img src="docs/images/app-signature.png" alt="Signature d'un contrat : la signature est posée dans le cadre prévu"><br><sub>Signature d'un contrat</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/app-pdf-combine.png" alt="Choix des documents et de leur ordre pour le PDF combiné"><br><sub>PDF combiné</sub></td>
+    <td align="center"><img src="docs/images/app-parametres.png" alt="Règles de classement par mots-clés, avec essai en direct"><br><sub>Règles de classement</sub></td>
+  </tr>
+</table>
+
+<p align="center"><img src="docs/images/app-actes-sombre.png" alt="Liste des actes affichée en mode sombre"><br><sub>Mode sombre</sub></p>
+
+> **Note :** les captures montrent un établissement et des actes fictifs.
+
+---
+
+## 🚀 Prise en main en 6 étapes
+
+### 1. Installer
+
+<!-- hub:installation -->
+
+1. Prérequis : un PC sous Windows 10 ou 11 (64 bits). Rien d'autre à installer : l'affichage utilise Microsoft Edge WebView2, fourni avec Windows.
+2. Téléchargez `organact-windows-amd64.zip` depuis la page [Releases du projet](https://github.com/collet-david-pro/Organact/releases).
+3. Créez un dossier dédié (par exemple `C:\Organact`) et décompressez-y l'archive.
+4. Double-cliquez sur `organact.exe`. Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » : l'exécutable n'est pas signé. Choisissez « Informations complémentaires », puis « Exécuter quand même ».
+
+Les données sont créées dans ce dossier : `Actes` pour les documents, `organact_donnees` (masqué) pour la base et ses sauvegardes. Pour sauvegarder ou changer de poste, copiez le dossier entier.
+
+<!-- /hub:installation -->
+
+### 2. Ajouter les actes
+
+Téléchargez les actes depuis Dém'Act, puis glissez les PDF (ou le dossier) sur **Ajouter des actes**. Vérifiez la catégorie proposée pour chacun et cliquez sur **Enregistrer**. Les récépissés, accusés de réception et bordereaux se déposent de la même façon : ils rejoignent leur acte.
+
+### 3. Fournir les pièces jointes
+
+L'accueil indique les actes incomplets. Ouvrez un acte et glissez ses pièces jointes dans la zone prévue : elles sont numérotées et rangées avec lui.
+
+### 4. Signer un contrat
+
+Dans **Signatures**, définissez un mot de passe puis enregistrez les signatures (image PNG à fond transparent) du chef d'établissement et des délégataires. Sur la fiche d'un acte, l'icône crayon d'un PDF ouvre l'éditeur : cliquez sur une signature, glissez-la à sa place, ajoutez la date, puis **Enregistrer une copie**.
+
+### 5. Produire le dossier complet
+
+Sur la fiche d'un acte, **PDF combiné** réunit l'acte et ses pièces dans l'ordre choisi, avec une page de garde. Le PDF est rangé dans le dossier de l'acte et s'ouvre aussitôt.
+
+### 6. Suivre l'affichage
+
+Quand un acte apparaît dans les « Actes affichables » de Dém'Act, marquez-le **affichable**, puis **affiché** avec la date et le mode. L'accueil rappelle les actes qui restent à afficher.
+
+---
+
+## 🔒 Confidentialité
+
+Organ'act ne se connecte jamais à internet et n'envoie aucune donnée. Les documents restent dans le dossier choisi, sur le poste. Les fichiers d'origine ne sont jamais modifiés : le logiciel en range une copie.
+
+## 🛠️ Stack technique
 
 <!-- hub:stack -->
+
 - **Go** : le moteur (lecture des PDF, rangement des fichiers, base de données).
 - **Wails** : transforme l'application en un exécutable Windows avec sa fenêtre.
 - **Svelte, TypeScript et Tailwind CSS** : l'interface.
 - **SQLite** (modernc.org/sqlite) : la base locale, avec recherche plein texte.
-- **PDF.js et pdf-lib** : affichage et signature des PDF dans l'interface.
+- **PDF.js et pdf-lib** : affichage et signature des PDF.
 - **pdfcpu et gofpdf** : PDF combinés et pages de garde.
+
 <!-- /hub:stack -->
 
-## Fait avec l'IA
+## 🤖 Fait avec l'IA
 
 <!-- hub:ia -->
+
 Conçu et codé par Claude (Claude Code). David a défini le besoin du secrétariat de direction, fourni des documents réels pour les essais, testé et validé chaque étape.
+
 <!-- /hub:ia -->
 
-## Installation
-
-<!-- hub:installation -->
-1. Prérequis : Windows 10 ou 11 (64 bits), avec WebView2 (présent par défaut).
-2. Téléchargez `organact-windows-amd64.zip` dans les [releases du projet](https://github.com/collet-david-pro/Organact/releases).
-3. Décompressez l'archive dans un dossier dédié, puis double-cliquez sur `organact.exe`. Rien d'autre à installer.
-4. Au premier lancement, Windows peut afficher une alerte, car l'exécutable n'est pas signé : choisissez « Informations complémentaires », puis « Exécuter quand même ».
-
-Les données (dossier `Actes` et dossier technique `organact_donnees`) sont créées à côté de l'exécutable. Pour sauvegarder ou changer de poste, copiez le dossier entier. Voir aussi [LISEZMOI.txt](LISEZMOI.txt).
-<!-- /hub:installation -->
-
-## Confidentialité
-
-Organ'act ne se connecte jamais à internet et n'envoie aucune donnée. Les documents restent dans le dossier choisi, sur le poste.
-
-## Feuille de route
+## 🗺️ Feuille de route
 
 - PDF combiné d'une séance entière du conseil d'administration.
 - Contrôle d'intégrité du dossier (fichiers modifiés ou supprimés en dehors du logiciel).
 - Sauvegarde complète en un fichier.
 
-## Développement
+<details>
+<summary><strong>Développement</strong></summary>
 
 Prérequis : Go 1.25 et Node.js 20 ou plus. Le Makefile appelle la CLI Wails dans la version du projet (v2.16) via `go run`.
 
@@ -76,14 +160,19 @@ make build          # compilation locale
 
 Les tests n'utilisent que des données fictives. Des tests complémentaires lisent des documents réels placés dans `donnees_test/` : ce dossier n'est jamais publié, et ces tests sont ignorés en son absence.
 
+Captures de la documentation, avec des données fictives :
+
+```sh
+cd frontend && npm run build && cd ..
+node docs/captures/capture.mjs
+```
+
 Publication : un tag `v*` lance la compilation Windows et crée la release GitHub.
 
 ```sh
 git tag v0.1.0
 git push origin v0.1.0
 ```
-
-Organisation du code :
 
 | Dossier | Rôle |
 |---|---|
@@ -96,6 +185,9 @@ Organisation du code :
 | `internal/conversion` | conversion Word vers PDF (Microsoft Word ou LibreOffice) |
 | `internal/app` | services exposés à l'interface |
 | `frontend` | interface Svelte |
+| `docs/captures` | génération des captures avec des données fictives |
+
+</details>
 
 ## Licence
 

@@ -122,6 +122,7 @@
       const id = nextId++
       elts.push({ id, page: pageCourante, kind: 'image', x: 0.62, y: Math.min(0.78, 1 - h - 0.04), w, h, signataire: s, ratio })
       selection = id
+      void montrer(id)
     }
     img.src = urlSignature(s.id)
   }
@@ -133,6 +134,14 @@
     elts.push({ id, page: pageCourante, kind: 'texte', x: 0.1, y: 0.82, w: 0, h: 0, texte, taille: tailleTexte })
     selection = id
     texteLibre = ''
+    void montrer(id)
+  }
+
+  // Amène à l'écran l'élément qui vient d'être ajouté (il peut tomber en bas
+  // d'une page, hors de la zone visible).
+  async function montrer(id: number) {
+    await tick()
+    document.querySelector(`[data-elt="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }
 
   function supprimer(id: number) {
@@ -350,6 +359,7 @@
         {#each elts.filter((e) => e.page === i) as e (e.id)}
           {#if e.kind === 'image' && e.signataire}
             <div
+              data-elt={e.id}
               class="absolute cursor-move {selection === e.id ? 'outline-2 outline-primary outline-dashed' : 'hover:outline hover:outline-primary/50'}"
               style="left: {e.x * 100}%; top: {e.y * 100}%; width: {e.w * 100}%; height: {e.h * 100}%"
               role="presentation"
@@ -362,6 +372,7 @@
             </div>
           {:else if e.kind === 'texte'}
             <div
+              data-elt={e.id}
               class="absolute cursor-move whitespace-pre text-black {selection === e.id ? 'outline-2 outline-primary outline-dashed' : 'hover:outline hover:outline-primary/50'}"
               style="left: {e.x * 100}%; top: {e.y * 100}%; font-family: Arial, Helvetica, sans-serif; font-size: {((e.taille ?? 11) * largeurAffichage) / v.largeur}px; line-height: 1.2"
               role="presentation"

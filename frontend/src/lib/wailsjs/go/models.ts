@@ -519,6 +519,7 @@ export namespace store {
 	    nbSuivi: number;
 	    remplace: string;
 	    afficheLe: string;
+	    titre: string;
 	    proposition: string;
 	    propositionRaison: string;
 	
@@ -545,6 +546,7 @@ export namespace store {
 	        this.nbSuivi = source["nbSuivi"];
 	        this.remplace = source["remplace"];
 	        this.afficheLe = source["afficheLe"];
+	        this.titre = source["titre"];
 	        this.proposition = source["proposition"];
 	        this.propositionRaison = source["propositionRaison"];
 	    }

@@ -313,6 +313,10 @@ type ActeResume struct {
 	NbSuivi       int    `json:"nbSuivi"` // récépissés, accusés, bordereaux
 	Remplace      string `json:"remplace"`
 	AfficheLe     string `json:"afficheLe"`
+	// Titre est le titre du dossier de l'acte : l'objet, ou pour un objet
+	// générique (« Passation de conventions… ») la première ligne utile de
+	// la délibération.
+	Titre string `json:"titre"`
 	// Proposition de statut, calculée d'après les documents (voir ged.Proposer).
 	Proposition       string `json:"proposition"`
 	PropositionRaison string `json:"propositionRaison"`
@@ -334,7 +338,7 @@ func ListeActes(q Q, f FiltreActes) ([]ActeResume, error) {
 		(SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role = 'piece_jointe'),
 		EXISTS (SELECT 1 FROM documents d WHERE d.acte_id = a.id AND d.role = 'acte'),
 		(SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role IN ('recepisse', 'accuse_reception', 'bordereau')),
-		a.remplace, a.affiche_le
+		a.remplace, a.affiche_le, a.dossier
 		FROM actes a
 		LEFT JOIN categories c ON c.id = a.categorie_id
 		LEFT JOIN seances s ON s.id = a.seance_id
@@ -370,9 +374,15 @@ func ListeActes(q Q, f FiltreActes) ([]ActeResume, error) {
 	for rows.Next() {
 		var r ActeResume
 		if err := rows.Scan(&r.ID, &r.UAI, &r.Annee, &r.Numero, &r.Emetteur, &r.Transmissible, &r.Objet, &r.Categorie,
-			&r.Statut, &r.SeanceNumero, &r.SeanceDate, &r.PJAttendues, &r.PJPresentes, &r.ASonPDF, &r.NbSuivi, &r.Remplace, &r.AfficheLe); err != nil {
+			&r.Statut, &r.SeanceNumero, &r.SeanceDate, &r.PJAttendues, &r.PJPresentes, &r.ASonPDF, &r.NbSuivi, &r.Remplace, &r.AfficheLe, &r.Titre); err != nil {
 			return nil, err
 		}
+		// « Actes/2025-2026/Conventions/016 - Convention… » → « Convention… »
+		titre := r.Titre[strings.LastIndex(r.Titre, "/")+1:]
+		if _, apres, ok := strings.Cut(titre, " - "); ok {
+			titre = apres
+		}
+		r.Titre = titre
 		out = append(out, r)
 	}
 	return out, rows.Err()

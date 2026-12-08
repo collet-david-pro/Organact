@@ -75,8 +75,9 @@
 
   function ouvrirCombine() {
     if (!fiche) return
-    const docs = fiche.documents.filter((d) => d.role !== 'combine')
-    const remplaces = new Set(docs.filter((d) => d.role === 'derive').map((d) => Number(d.infos?.source)))
+    const remplaces = new Set(fiche.documents.filter((d) => d.role === 'derive').map((d) => Number(d.infos?.source)))
+    // Un document Word converti est représenté par sa version PDF.
+    const docs = fiche.documents.filter((d) => d.role !== 'combine' && !(remplaces.has(d.id) && !integrable(d.nom)))
     const rang = (r: string) => ({ acte: 0, piece_jointe: 1, derive: 1, recepisse: 2, accuse_reception: 2, bordereau: 2 })[r] ?? 3
     choix = [...docs]
       .sort((a, b) => rang(a.role) - rang(b.role) || a.ordre - b.ordre || a.id - b.id)
@@ -207,7 +208,7 @@
           <tbody>
             {#each fiche.documents as d (d.id)}
               <tr>
-                <td class="w-40 text-[12px] text-muted">{roles[d.role] ?? d.role}{d.role === 'piece_jointe' ? ` ${d.ordre}` : ''}</td>
+                <td class="w-40 text-[12px] text-muted">{d.role === 'derive' && d.libelle.endsWith('(PDF)') ? 'Version PDF' : (roles[d.role] ?? d.role)}{d.role === 'piece_jointe' ? ` ${d.ordre}` : ''}</td>
                 <td>
                   <button class="flex cursor-pointer items-center gap-2 text-left hover:text-primary" onclick={() => Api.OuvrirDocument(d.id).catch((e) => notify(String(e), 'error'))}>
                     <FileText size={15} class="shrink-0" /><span class="truncate">{d.libelle !== roles[d.role] && d.role !== 'acte' ? d.libelle : d.nom}</span>

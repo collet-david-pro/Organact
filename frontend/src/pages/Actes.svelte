@@ -85,7 +85,7 @@
     <Search size={15} class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
     <input class="input pl-9" placeholder="Rechercher dans les actes et leurs documents…" bind:value={texte} />
   </div>
-  <select class="input w-36" bind:value={annee}>
+  <select class="input w-44" bind:value={annee}>
     <option value="">Toutes les années</option>
     {#each annees as a}<option value={a}>{a}</option>{/each}
   </select>
@@ -128,7 +128,7 @@
       <thead>
         <tr>
           <th class="w-8"><input type="checkbox" checked={tousCoches} onchange={() => (selection = tousCoches ? new Set() : new Set(actes.map((a) => a.id)))} aria-label="Tout sélectionner" /></th>
-          <th class="w-20">N°</th>
+          <th class="w-24">N°</th>
           <th>Objet</th>
           <th class="w-28">Émetteur</th>
           <th class="w-28">Séance</th>
@@ -141,9 +141,10 @@
         {#each actes as a (a.id)}
           <tr class="cursor-pointer {selection.has(a.id) ? 'bg-primary-soft/50' : ''}" onclick={() => navigate('acte', { acteId: a.id })}>
             <td onclick={(e) => e.stopPropagation()}><input type="checkbox" checked={selection.has(a.id)} onchange={() => basculer(a.id)} aria-label="Sélectionner" /></td>
-            <td><p class="font-semibold">{a.numero}</p><p class="text-[11.5px] text-muted">{a.annee}</p></td>
+            <td class="whitespace-nowrap"><p class="font-semibold">{a.numero}</p><p class="text-[11.5px] text-muted">{a.annee}</p></td>
             <td>
-              <p class="font-medium">{a.objet || '(objet inconnu)'}</p>
+              <p class="font-medium">{a.titre || a.objet || '(objet inconnu)'}</p>
+              {#if a.titre && a.titre !== a.objet}<p class="text-[12px] text-muted">{a.objet}</p>{/if}
               {#if a.remplace}<p class="text-[12px] text-info">Rectificatif de l'acte n° {a.remplace}</p>{/if}
               {#if !a.aSonPdf}<p class="text-[12px] text-warning">PDF de l'acte non rangé</p>{/if}
             </td>

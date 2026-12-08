@@ -5,8 +5,37 @@
   "categorie": "Outils EPLE",
   "statut": "en-cours",
   "debut": "2026-12",
+  "couverture": "docs/images/couverture.png",
+  "captures": [
+    {
+      "src": "docs/images/app-actes.png",
+      "legende": "Liste des actes"
+    },
+    {
+      "src": "docs/images/app-fiche-acte.png",
+      "legende": "Fiche d'un acte"
+    },
+    {
+      "src": "docs/images/app-ajout.png",
+      "legende": "Ajout en masse"
+    },
+    {
+      "src": "docs/images/app-signature.png",
+      "legende": "Signature d'un contrat"
+    },
+    {
+      "src": "docs/images/app-pdf-combine.png",
+      "legende": "PDF combiné"
+    },
+    {
+      "src": "docs/images/app-actes-sombre.png",
+      "legende": "Mode sombre"
+    }
+  ],
   "ia": {
-    "outils": ["Claude Code"],
+    "outils": [
+      "Claude Code"
+    ],
     "role": "généré",
     "note": "Conçu et codé par Claude (Claude Code). David a défini le besoin du secrétariat de direction, fourni des documents réels pour les essais, testé et validé chaque étape."
   }

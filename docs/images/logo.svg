@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Logo d'Organ'act">
+  <defs>
+    <linearGradient id="fond" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#4338ca"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#fond)"/>
+  <!-- Document qui dépasse du dossier -->
+  <rect x="148" y="92" width="216" height="232" rx="24" fill="#e0e7ff"/>
+  <rect x="184" y="136" width="144" height="20" rx="10" fill="#818cf8"/>
+  <rect x="184" y="176" width="104" height="20" rx="10" fill="#818cf8"/>
+  <!-- Dossier -->
+  <path d="M120 232h92c8 0 15 3 20 9l17 19h143c17 0 30 13 30 30v112c0 17-13 30-30 30H120c-17 0-30-13-30-30V262c0-17 13-30 30-30z" fill="#ffffff"/>
+  <!-- Validation -->
+  <path d="M206 350l36 36 72-76" fill="none" stroke="#4f46e5" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
