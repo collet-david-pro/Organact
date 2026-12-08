@@ -1,8 +1,10 @@
 <script lang="ts">
-  // Liste des actes : filtres par année, catégorie, pièces jointes
-  // manquantes, et recherche dans le texte de tous les documents.
-  import { FilePlus2, Files, Paperclip, Search } from '@lucide/svelte'
-  import { Api, dateFr, emetteurs, statuts, type ActeResume, type Categorie } from '../lib/api'
+  // Liste des actes : filtres (année, catégorie, statut, pièces jointes
+  // manquantes), recherche dans le texte de tous les documents, et actions
+  // de suivi sur une sélection d'actes.
+  import { Check, FilePlus2, Files, Lightbulb, Megaphone, Paperclip, Search } from '@lucide/svelte'
+  import { Api, badgesStatut, dateFr, emetteurs, statuts, type ActeResume, type Categorie } from '../lib/api'
+  import AffichageDialog from '../lib/components/AffichageDialog.svelte'
   import EmptyState from '../lib/components/EmptyState.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { navigate, notify, route } from '../lib/state.svelte'
@@ -11,11 +13,16 @@
   let annees = $state<string[]>([])
   let categories = $state<Categorie[]>([])
   let charge = $state(false)
+  let version = $state(0)
 
   let annee = $state('')
   let categorieId = $state(0)
+  let statut = $state(route.params.statut ?? '')
   let texte = $state('')
   let pjManquantes = $state(route.params.pjManquantes ?? false)
+
+  let selection = $state<Set<number>>(new Set())
+  let affichageOuvert = $state(false)
 
   void Promise.all([Api.GetAnnees(), Api.GetCategories()]).then(([a, c]) => {
     annees = a
@@ -24,19 +31,47 @@
 
   let timer: ReturnType<typeof setTimeout>
   $effect(() => {
-    const f = { annee, categorieId, statut: '', texte, pjManquantes }
+    const f = { annee, categorieId, statut, texte, pjManquantes }
+    void version
     clearTimeout(timer)
     timer = setTimeout(() => {
       Api.ListeActes(f)
         .then((l) => {
           actes = l
           charge = true
+          selection = new Set([...selection].filter((id) => l.some((a) => a.id === id)))
         })
         .catch((e) => notify(String(e), 'error'))
     }, texte ? 250 : 0)
   })
 
-  const filtre = $derived(annee !== '' || categorieId !== 0 || texte !== '' || pjManquantes)
+  const filtre = $derived(annee !== '' || categorieId !== 0 || statut !== '' || texte !== '' || pjManquantes)
+  const tousCoches = $derived(actes.length > 0 && actes.every((a) => selection.has(a.id)))
+  const propositionsSelection = $derived(actes.filter((a) => selection.has(a.id) && a.proposition))
+
+  function basculer(id: number) {
+    const s = new Set(selection)
+    if (s.has(id)) s.delete(id)
+    else s.add(id)
+    selection = s
+  }
+
+  async function appliquer(statutCible: string, ids = [...selection], date = '', mode = '') {
+    try {
+      await Api.ChangerStatut({ actes: ids, statut: statutCible, date, mode })
+      notify(`${ids.length} acte(s) : ${statuts[statutCible].toLowerCase()}`)
+      selection = new Set()
+      version++
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+  }
+
+  async function confirmerPropositions() {
+    const parStatut = new Map<string, number[]>()
+    for (const a of propositionsSelection) parStatut.set(a.proposition, [...(parStatut.get(a.proposition) ?? []), a.id])
+    for (const [s, ids] of parStatut) await appliquer(s, ids)
+  }
 </script>
 
 <PageHeader title="Actes" subtitle={charge ? `${actes.length} acte(s)${filtre ? ' correspondant aux filtres' : ''}` : ''}>
@@ -50,18 +85,36 @@
     <Search size={15} class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
     <input class="input pl-9" placeholder="Rechercher dans les actes et leurs documents…" bind:value={texte} />
   </div>
-  <select class="input w-40" bind:value={annee}>
+  <select class="input w-36" bind:value={annee}>
     <option value="">Toutes les années</option>
     {#each annees as a}<option value={a}>{a}</option>{/each}
   </select>
-  <select class="input w-56" bind:value={categorieId}>
+  <select class="input w-52" bind:value={categorieId}>
     <option value={0}>Toutes les catégories</option>
     {#each categories as c}<option value={c.id}>{c.nom}</option>{/each}
   </select>
+  <select class="input w-44" bind:value={statut}>
+    <option value="">Tous les statuts</option>
+    <option value="a_confirmer">À confirmer</option>
+    {#each Object.entries(statuts) as [v, l]}<option value={v}>{l}</option>{/each}
+  </select>
   <label class="flex h-9 cursor-pointer items-center gap-2 rounded-control border border-line bg-surface px-3 text-[13px]">
-    <input type="checkbox" bind:checked={pjManquantes} />Pièces jointes manquantes
+    <input type="checkbox" bind:checked={pjManquantes} />PJ manquantes
   </label>
 </div>
+
+{#if selection.size > 0}
+  <div class="mb-3 flex flex-wrap items-center gap-2 rounded-control border border-primary/30 bg-primary-soft px-4 py-2.5 text-[13px]">
+    <span class="font-medium">{selection.size} acte(s) sélectionné(s)</span>
+    <div class="flex-1"></div>
+    {#if propositionsSelection.length}
+      <button class="btn btn-secondary btn-sm" onclick={confirmerPropositions}><Lightbulb size={14} />Confirmer les propositions ({propositionsSelection.length})</button>
+    {/if}
+    <button class="btn btn-secondary btn-sm" onclick={() => appliquer('affichable')}><Check size={14} />Affichables</button>
+    <button class="btn btn-primary btn-sm" onclick={() => (affichageOuvert = true)}><Megaphone size={14} />Marquer affichés…</button>
+    <button class="btn btn-ghost btn-sm" onclick={() => (selection = new Set())}>Désélectionner</button>
+  </div>
+{/if}
 
 {#if charge && actes.length === 0 && !filtre}
   <div class="card">
@@ -74,18 +127,20 @@
     <table class="table table-hover w-full text-[13px]">
       <thead>
         <tr>
-          <th class="w-24">N°</th>
+          <th class="w-8"><input type="checkbox" checked={tousCoches} onchange={() => (selection = tousCoches ? new Set() : new Set(actes.map((a) => a.id)))} aria-label="Tout sélectionner" /></th>
+          <th class="w-20">N°</th>
           <th>Objet</th>
           <th class="w-28">Émetteur</th>
-          <th class="w-32">Séance</th>
-          <th class="w-48">Catégorie</th>
-          <th class="w-20 text-center">PJ</th>
-          <th class="w-28">Suivi</th>
+          <th class="w-28">Séance</th>
+          <th class="w-44">Catégorie</th>
+          <th class="w-16 text-center">PJ</th>
+          <th class="w-40">Suivi</th>
         </tr>
       </thead>
       <tbody>
         {#each actes as a (a.id)}
-          <tr class="cursor-pointer" onclick={() => navigate('acte', { acteId: a.id })}>
+          <tr class="cursor-pointer {selection.has(a.id) ? 'bg-primary-soft/50' : ''}" onclick={() => navigate('acte', { acteId: a.id })}>
+            <td onclick={(e) => e.stopPropagation()}><input type="checkbox" checked={selection.has(a.id)} onchange={() => basculer(a.id)} aria-label="Sélectionner" /></td>
             <td><p class="font-semibold">{a.numero}</p><p class="text-[11.5px] text-muted">{a.annee}</p></td>
             <td>
               <p class="font-medium">{a.objet || '(objet inconnu)'}</p>
@@ -105,12 +160,18 @@
                 </span>
               {/if}
             </td>
-            <td><span class="text-[12.5px]">{statuts[a.statut] ?? a.statut}</span></td>
+            <td>
+              <span class="badge {badgesStatut[a.statut]}">{statuts[a.statut] ?? a.statut}</span>
+              {#if a.statut === 'affiche' && a.afficheLe}<p class="mt-0.5 text-[11.5px] text-muted">le {dateFr(a.afficheLe)}</p>{/if}
+              {#if a.proposition}<p class="mt-0.5 flex items-center gap-1 text-[11.5px] text-info" title={a.propositionRaison}><Lightbulb size={11} />{statuts[a.proposition]} ?</p>{/if}
+            </td>
           </tr>
         {:else}
-          <tr><td colspan="7" class="py-8 text-center text-muted">Aucun acte ne correspond aux filtres.</td></tr>
+          <tr><td colspan="8" class="py-8 text-center text-muted">Aucun acte ne correspond aux filtres.</td></tr>
         {/each}
       </tbody>
     </table>
   </div>
 {/if}
+
+<AffichageDialog bind:open={affichageOuvert} nombre={selection.size} onvalider={(date, mode) => appliquer('affiche', [...selection], date, mode)} />

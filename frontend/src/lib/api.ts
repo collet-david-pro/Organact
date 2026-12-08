@@ -13,6 +13,8 @@ export type Demande = ged.Demande
 export type Categorie = store.Categorie
 export type ActeResume = store.ActeResume
 export type FiltreActes = store.FiltreActes
+export type TableauDeBord = app.TableauDeBord
+export type RapportExport = ged.RapportExport
 
 /** Libellés des émetteurs. */
 export const emetteurs: Record<string, string> = {
@@ -28,6 +30,30 @@ export const statuts: Record<string, string> = {
   affiche: 'Affiché',
   sans_suite: 'Classé sans suite',
 }
+
+/** Couleur du badge de chaque statut. */
+export const badgesStatut: Record<string, string> = {
+  importe: 'badge-neutral',
+  affichable: 'badge-warning',
+  affiche: 'badge-success',
+  sans_suite: 'badge-danger',
+}
+
+/** Modes d'affichage d'un acte. */
+export const modesAffichage: Record<string, string> = {
+  affichage: 'Affichage',
+  publication: 'Publication',
+  notification: "Notification à l'intéressé",
+}
+
+/** Date du jour, AAAA-MM-JJ (heure locale). */
+export function aujourdhuiISO(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** Filtre vide de la liste des actes. */
+export const filtreVide = (): FiltreActes => ({ annee: '', categorieId: 0, statut: '', texte: '', pjManquantes: false })
 
 /** AAAA-MM-JJ → JJ/MM/AAAA. */
 export function dateFr(iso: string): string {

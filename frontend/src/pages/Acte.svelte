@@ -1,9 +1,10 @@
 <script lang="ts">
   // Fiche d'un acte : informations lues dans Dém'Act, catégorie, documents
   // rangés, et ajout des pièces jointes (glisser-déposer ou sélection).
-  import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, FileStack, FileText, FolderOpen, Loader2, Paperclip, PenLine, Upload } from '@lucide/svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, Ban, Check, ExternalLink, FileStack, FileText, FolderOpen, Lightbulb, Loader2, Megaphone, Paperclip, PenLine, RotateCcw, Upload } from '@lucide/svelte'
   import { onDestroy, onMount } from 'svelte'
-  import { Api, dateFr, emetteurs, statuts, type Categorie, type Fiche } from '../lib/api'
+  import { Api, badgesStatut, dateFr, emetteurs, modesAffichage, statuts, type Categorie, type Fiche } from '../lib/api'
+  import AffichageDialog from '../lib/components/AffichageDialog.svelte'
   import Modal from '../lib/components/Modal.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { navigate, notify, route } from '../lib/state.svelte'
@@ -110,6 +111,18 @@
   }
   const acteIdNum = id
 
+  // Suivi de l'affichage.
+  let affichageOuvert = $state(false)
+  async function statut(s: string, date = '', mode = '') {
+    try {
+      await Api.ChangerStatut({ actes: [id], statut: s, date, mode })
+      notify(`Statut : ${statuts[s].toLowerCase()}`)
+      await charger()
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+  }
+
   const roles: Record<string, string> = {
     acte: 'Acte',
     piece_jointe: 'Pièce jointe',
@@ -215,6 +228,40 @@
 
     <div class="space-y-4">
       <div class="card space-y-3 p-5 text-[13px]">
+        <div class="flex items-center justify-between">
+          <h2 class="section-title">Suivi</h2>
+          <span class="badge {badgesStatut[a.statut]}">{statuts[a.statut] ?? a.statut}</span>
+        </div>
+        {#if a.statut === 'affiche'}
+          <p>{modesAffichage[a.afficheMode] ?? 'Affiché'} le {dateFr(a.afficheLe)}</p>
+        {/if}
+        {#if a.etatDemact}<p class="text-muted">État Dém'Act (export) : {a.etatDemact}</p>{/if}
+        {#if fiche.proposition}
+          <div class="alert alert-info flex gap-2 text-[12.5px]">
+            <Lightbulb size={15} class="mt-0.5 shrink-0" />
+            <div>
+              <p>Proposé : <span class="font-medium">{statuts[fiche.proposition.statut]}</span> ({fiche.proposition.raison}).</p>
+              <button class="btn btn-secondary btn-sm mt-2" onclick={() => statut(fiche!.proposition!.statut)}><Check size={14} />Confirmer</button>
+            </div>
+          </div>
+        {/if}
+        <div class="flex flex-col gap-1.5">
+          {#if a.statut === 'importe'}
+            <button class="btn btn-secondary btn-sm justify-start" onclick={() => statut('affichable')} title="L'acte figure dans le menu « Actes affichables » de Dém'Act">
+              <Check size={14} />Présent dans les actes affichables
+            </button>
+          {/if}
+          {#if a.statut === 'importe' || a.statut === 'affichable'}
+            <button class="btn btn-primary btn-sm justify-start" onclick={() => (affichageOuvert = true)}><Megaphone size={14} />Marquer affiché…</button>
+            <button class="btn btn-ghost btn-sm justify-start" onclick={() => statut('sans_suite')}><Ban size={14} />Classer sans suite</button>
+          {/if}
+          {#if a.statut !== 'importe'}
+            <button class="btn btn-ghost btn-sm justify-start" onclick={() => statut('importe')}><RotateCcw size={14} />Revenir à « importé »</button>
+          {/if}
+        </div>
+      </div>
+
+      <div class="card space-y-3 p-5 text-[13px]">
         <div>
           <p class="label">Catégorie</p>
           <select class="input" value={fiche.categorie} onchange={changerCategorie}>
@@ -233,7 +280,6 @@
           <div><p class="label">Vote</p><p>{vote.Pour} pour, {vote.Contre} contre, {vote.Abstentions} abstention(s) sur {vote.Exprimes} exprimés</p></div>
         {/if}
         {#if a.remplace}<div><p class="label">Rectificatif</p><p>Annule et remplace l'acte n° {a.remplace}</p></div>{/if}
-        <div><p class="label">Suivi</p><p>{statuts[a.statut] ?? a.statut}</p></div>
         <div><p class="label">Établissement</p><p>{fiche.etablissement} ({a.uai})</p></div>
         {#each champs as [k, v]}<div><p class="label">{k}</p><p>{v}</p></div>{/each}
       </div>
@@ -265,3 +311,5 @@
     </button>
   {/snippet}
 </Modal>
+
+<AffichageDialog bind:open={affichageOuvert} onvalider={(date, mode) => statut('affiche', date, mode)} />

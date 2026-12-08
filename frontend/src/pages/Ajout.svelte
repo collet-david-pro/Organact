@@ -4,7 +4,7 @@
   // acte, avec la catégorie proposée. « Enregistrer » range le tout.
   import { AlertTriangle, CheckCircle2, Copy, FileQuestion, FileText, FolderOpen, Loader2, Paperclip, Save, Upload } from '@lucide/svelte'
   import { onDestroy, onMount } from 'svelte'
-  import { Api, emetteurs, type Analyse, type Categorie, type Resultat } from '../lib/api'
+  import { Api, emetteurs, type Analyse, type Categorie, type RapportExport, type Resultat } from '../lib/api'
   import EmptyState from '../lib/components/EmptyState.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { navigate, notify } from '../lib/state.svelte'
@@ -17,6 +17,7 @@
   let enregistrement = $state(false)
   type Bilan = { ajoutes: number; rattaches: number; attente: number; deja: number; erreurs: Resultat[]; actesAvecPJ: number }
   let bilan = $state<Bilan | null>(null)
+  let rapportCSV = $state<RapportExport | null>(null)
   let enCours = $state(false)
   let survol = $state(false)
   let filtre = $state<Filtre>('actes')
@@ -63,6 +64,18 @@
 
   async function analyser(chemins: string[]) {
     if (!chemins?.length) return
+    // L'export CSV de Dém'Act est traité à part : il met à jour l'état des
+    // actes déjà rangés et liste ceux qui manquent.
+    const csv = chemins.filter((c) => c.toLowerCase().endsWith('.csv'))
+    chemins = chemins.filter((c) => !c.toLowerCase().endsWith('.csv'))
+    for (const c of csv) {
+      try {
+        rapportCSV = await Api.ImporterExportCSV(c)
+      } catch (e) {
+        notify(`${c.split(/[\\/]/).pop()} : ${e}`, 'error')
+      }
+    }
+    if (!chemins.length) return
     enCours = true
     try {
       const nouveaux = await Api.AnalyserFichiers(chemins)
@@ -93,6 +106,24 @@
   {/snippet}
 </PageHeader>
 
+{#if rapportCSV}
+  <div class="card mb-4 p-5 text-[13.5px]">
+    <p class="font-semibold">Export Dém'Act : {rapportCSV.lignes} ligne(s) lue(s)</p>
+    <p class="mt-1">{rapportCSV.misAJour} acte(s) mis à jour : leur état Dém'Act nourrit les propositions de statut.</p>
+    {#if rapportCSV.ambigus}<p class="text-warning">{rapportCSV.ambigus} ligne(s) ambiguë(s) : le même numéro existe dans plusieurs établissements.</p>{/if}
+    {#if rapportCSV.absents.length}
+      <p class="mt-3 font-medium">{rapportCSV.absents.length} acte(s) connu(s) de Dém'Act mais absent(s) d'Organ'act : à télécharger depuis Dém'Act.</p>
+      <ul class="mt-1 max-h-48 list-disc space-y-0.5 overflow-y-auto pl-5 text-[12.5px]">
+        {#each rapportCSV.absents as l}<li>n° {l.numero} · {l.annee} · {l.objet} <span class="text-muted">({l.etat})</span></li>{/each}
+      </ul>
+    {/if}
+    <div class="mt-3 flex gap-2">
+      <button class="btn btn-secondary btn-sm" onclick={() => navigate('actes', { statut: 'a_confirmer' })}>Voir les statuts à confirmer</button>
+      <button class="btn btn-ghost btn-sm" onclick={() => (rapportCSV = null)}>Fermer</button>
+    </div>
+  </div>
+{/if}
+
 {#if bilan}
   <div class="card mb-4 p-5">
     <div class="flex items-start gap-3">
@@ -117,7 +148,7 @@
   <div class="card flex items-center gap-3 p-5 text-[13.5px]"><Loader2 size={18} class="animate-spin text-primary" />Lecture des documents…</div>
 {:else if resultats.length === 0}
   <div class="card border-2 border-dashed {survol ? 'border-primary bg-primary-soft' : 'border-line'}">
-    <EmptyState icon={Upload} title="Glissez vos PDF ici" text="Actes, récépissés, accusés de réception, bordereaux d'instruction : tout est reconnu automatiquement. Rien n'est enregistré tant que vous n'avez pas validé." />
+    <EmptyState icon={Upload} title="Glissez vos PDF ici" text="Actes, récépissés, accusés de réception, bordereaux d'instruction, et l'export CSV de Dém'Act : tout est reconnu automatiquement. Rien n'est enregistré tant que vous n'avez pas validé." />
   </div>
 {:else}
   <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">

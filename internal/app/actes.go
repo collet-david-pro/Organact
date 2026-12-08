@@ -19,23 +19,111 @@ func (a *App) Importer(demandes []ged.Demande) ([]ged.Resultat, error) {
 	return a.ged.Importer(demandes), nil
 }
 
-// ListeActes renvoie les actes selon le filtre.
+// StatutAConfirmer est un filtre de la liste : les actes pour lesquels
+// Organ'act propose un statut que l'utilisateur n'a pas encore confirmé.
+const StatutAConfirmer = "a_confirmer"
+
+// ListeActes renvoie les actes selon le filtre, avec la proposition de
+// statut de chacun.
 func (a *App) ListeActes(f store.FiltreActes) ([]store.ActeResume, error) {
 	if a.st == nil {
 		return nil, errBase
 	}
-	return store.ListeActes(a.st.DB(), f)
+	aConfirmer := f.Statut == StatutAConfirmer
+	if aConfirmer {
+		f.Statut = store.StatutImporte
+	}
+	liste, err := store.ListeActes(a.st.DB(), f)
+	if err != nil {
+		return nil, err
+	}
+	out := liste[:0]
+	for _, r := range liste {
+		if r.Statut == store.StatutImporte {
+			if p, err := a.proposition(r.ID); err == nil && p != nil {
+				r.Proposition, r.PropositionRaison = p.Statut, p.Raison
+			}
+		}
+		if !aConfirmer || r.Proposition != "" {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
+func (a *App) proposition(acteID int64) (*ged.Proposition, error) {
+	q := a.st.DB()
+	acte, err := store.ActeParID(q, acteID)
+	if err != nil || acte == nil {
+		return nil, err
+	}
+	docs, err := store.DocumentsActe(q, acteID)
+	if err != nil {
+		return nil, err
+	}
+	return ged.Proposer(acte, docs), nil
+}
+
+// TableauDeBord résume l'état des actes pour l'accueil.
+type TableauDeBord struct {
+	Total        int      `json:"total"`
+	PJManquantes int      `json:"pjManquantes"`
+	AConfirmer   int      `json:"aConfirmer"` // statut proposé, non confirmé
+	AAfficher    int      `json:"aAfficher"`  // affichables pas encore affichés
+	Annees       []string `json:"annees"`
+}
+
+// GetTableauDeBord renvoie les chiffres de l'accueil.
+func (a *App) GetTableauDeBord() (*TableauDeBord, error) {
+	if a.st == nil {
+		return nil, errBase
+	}
+	tous, err := a.ListeActes(store.FiltreActes{})
+	if err != nil {
+		return nil, err
+	}
+	t := &TableauDeBord{Total: len(tous)}
+	for _, r := range tous {
+		if r.PJAttendues > r.PJPresentes {
+			t.PJManquantes++
+		}
+		if r.Proposition != "" {
+			t.AConfirmer++
+		}
+		if r.Statut == store.StatutAffichable {
+			t.AAfficher++
+		}
+	}
+	t.Annees, err = store.Annees(a.st.DB())
+	return t, err
+}
+
+// ChangerStatut applique un statut de suivi à des actes.
+func (a *App) ChangerStatut(c ged.ChangeStatut) error {
+	if a.ged == nil {
+		return errBase
+	}
+	return a.ged.ChangerStatut(c)
+}
+
+// ImporterExportCSV lit un export CSV de Dém'Act.
+func (a *App) ImporterExportCSV(chemin string) (*ged.RapportExport, error) {
+	if a.ged == nil {
+		return nil, errBase
+	}
+	return a.ged.ImporterExport(chemin)
 }
 
 // Fiche est le détail d'un acte.
 type Fiche struct {
-	Acte          store.Acte      `json:"acte"`
-	Categorie     string          `json:"categorie"`
-	Seance        *store.Seance   `json:"seance"`
-	Etablissement string          `json:"etablissement"`
-	Details       map[string]any  `json:"details"`
-	Documents     []DocumentFiche `json:"documents"`
-	PJPresentes   int             `json:"pjPresentes"`
+	Acte          store.Acte       `json:"acte"`
+	Categorie     string           `json:"categorie"`
+	Seance        *store.Seance    `json:"seance"`
+	Etablissement string           `json:"etablissement"`
+	Details       map[string]any   `json:"details"`
+	Documents     []DocumentFiche  `json:"documents"`
+	PJPresentes   int              `json:"pjPresentes"`
+	Proposition   *ged.Proposition `json:"proposition"`
 }
 
 // DocumentFiche est un document de la fiche, avec ses détails décodés
@@ -88,6 +176,7 @@ func (a *App) FicheActe(id int64) (*Fiche, error) {
 			f.PJPresentes++
 		}
 	}
+	f.Proposition = ged.Proposer(acte, docs)
 	return f, nil
 }
 

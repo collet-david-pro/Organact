@@ -2,7 +2,7 @@
 
 export type Page = 'accueil' | 'ajout' | 'actes' | 'acte' | 'editeur' | 'signatures' | 'apropos'
 
-export type RouteParams = { acteId?: number; documentId?: number; pjManquantes?: boolean }
+export type RouteParams = { acteId?: number; documentId?: number; pjManquantes?: boolean; statut?: string }
 
 export const route = $state<{ page: Page; params: RouteParams }>({ page: 'accueil', params: {} })
 

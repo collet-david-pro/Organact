@@ -122,6 +122,7 @@ export namespace app {
 	    details: Record<string, any>;
 	    documents: DocumentFiche[];
 	    pjPresentes: number;
+	    proposition?: ged.Proposition;
 	
 	    static createFrom(source: any = {}) {
 	        return new Fiche(source);
@@ -136,6 +137,7 @@ export namespace app {
 	        this.details = source["details"];
 	        this.documents = this.convertValues(source["documents"], DocumentFiche);
 	        this.pjPresentes = source["pjPresentes"];
+	        this.proposition = this.convertValues(source["proposition"], ged.Proposition);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -176,11 +178,49 @@ export namespace app {
 	        this.valideAu = source["valideAu"];
 	    }
 	}
+	export class TableauDeBord {
+	    total: number;
+	    pjManquantes: number;
+	    aConfirmer: number;
+	    aAfficher: number;
+	    annees: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new TableauDeBord(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.total = source["total"];
+	        this.pjManquantes = source["pjManquantes"];
+	        this.aConfirmer = source["aConfirmer"];
+	        this.aAfficher = source["aAfficher"];
+	        this.annees = source["annees"];
+	    }
+	}
 
 }
 
 export namespace ged {
 	
+	export class ChangeStatut {
+	    actes: number[];
+	    statut: string;
+	    date: string;
+	    mode: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ChangeStatut(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.actes = source["actes"];
+	        this.statut = source["statut"];
+	        this.date = source["date"];
+	        this.mode = source["mode"];
+	    }
+	}
 	export class Demande {
 	    chemin: string;
 	    categorie: string;
@@ -194,6 +234,74 @@ export namespace ged {
 	        this.chemin = source["chemin"];
 	        this.categorie = source["categorie"];
 	    }
+	}
+	export class LigneAbsente {
+	    annee: string;
+	    numero: string;
+	    objet: string;
+	    etat: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LigneAbsente(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.annee = source["annee"];
+	        this.numero = source["numero"];
+	        this.objet = source["objet"];
+	        this.etat = source["etat"];
+	    }
+	}
+	export class Proposition {
+	    statut: string;
+	    raison: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Proposition(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.statut = source["statut"];
+	        this.raison = source["raison"];
+	    }
+	}
+	export class RapportExport {
+	    lignes: number;
+	    misAJour: number;
+	    absents: LigneAbsente[];
+	    ambigus: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RapportExport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.lignes = source["lignes"];
+	        this.misAJour = source["misAJour"];
+	        this.absents = this.convertValues(source["absents"], LigneAbsente);
+	        this.ambigus = source["ambigus"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class Resultat {
 	    chemin: string;
@@ -237,6 +345,7 @@ export namespace store {
 	    afficheMode: string;
 	    notes: string;
 	    dossier: string;
+	    etatDemact: string;
 	    creeLe: string;
 	    modifieLe: string;
 	
@@ -264,6 +373,7 @@ export namespace store {
 	        this.afficheMode = source["afficheMode"];
 	        this.notes = source["notes"];
 	        this.dossier = source["dossier"];
+	        this.etatDemact = source["etatDemact"];
 	        this.creeLe = source["creeLe"];
 	        this.modifieLe = source["modifieLe"];
 	    }
@@ -285,6 +395,9 @@ export namespace store {
 	    aSonPdf: boolean;
 	    nbSuivi: number;
 	    remplace: string;
+	    afficheLe: string;
+	    proposition: string;
+	    propositionRaison: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new ActeResume(source);
@@ -308,6 +421,9 @@ export namespace store {
 	        this.aSonPdf = source["aSonPdf"];
 	        this.nbSuivi = source["nbSuivi"];
 	        this.remplace = source["remplace"];
+	        this.afficheLe = source["afficheLe"];
+	        this.proposition = source["proposition"];
+	        this.propositionRaison = source["propositionRaison"];
 	    }
 	}
 	export class Categorie {

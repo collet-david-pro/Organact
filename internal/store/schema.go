@@ -122,6 +122,9 @@ CREATE TABLE signataires (
 	cree_le    TEXT NOT NULL
 );
 `},
+	{3, "état lu dans l'export CSV de Dém'Act", `
+ALTER TABLE actes ADD COLUMN etat_demact TEXT NOT NULL DEFAULT '';
+`},
 }
 
 func (s *Store) migrate() error {

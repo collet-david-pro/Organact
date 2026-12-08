@@ -18,6 +18,10 @@ export function ChangerCategorie(arg1, arg2) {
   return window['go']['app']['App']['ChangerCategorie'](arg1, arg2);
 }
 
+export function ChangerStatut(arg1) {
+  return window['go']['app']['App']['ChangerStatut'](arg1);
+}
+
 export function ChoisirDossier() {
   return window['go']['app']['App']['ChoisirDossier']();
 }
@@ -62,8 +66,16 @@ export function GetCategories() {
   return window['go']['app']['App']['GetCategories']();
 }
 
+export function GetTableauDeBord() {
+  return window['go']['app']['App']['GetTableauDeBord']();
+}
+
 export function Importer(arg1) {
   return window['go']['app']['App']['Importer'](arg1);
+}
+
+export function ImporterExportCSV(arg1) {
+  return window['go']['app']['App']['ImporterExportCSV'](arg1);
 }
 
 export function ListeActes(arg1) {

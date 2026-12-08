@@ -84,6 +84,20 @@ func TestCorpusImport(t *testing.T) {
 		parCat[a.Categorie]++
 	}
 	t.Logf("%d actes en base, %d avec des pièces jointes manquantes ; par catégorie : %v", len(liste), len(manquantes), parCat)
+	props := map[string]int{}
+	for _, r := range liste {
+		a, _ := store.ActeParID(st.DB(), r.ID)
+		docs, _ := store.DocumentsActe(st.DB(), r.ID)
+		if p := Proposer(a, docs); p != nil {
+			props[p.Statut+" ("+p.Raison+")"]++
+		} else {
+			props["aucune proposition"]++
+		}
+	}
+	t.Logf("propositions de statut : %v", props)
+	if rap, err := g.ImporterExport(filepath.Join(root, "demact", "Export.csv")); err == nil {
+		t.Logf("export CSV : %d lignes, %d actes mis à jour, %d absents", rap.Lignes, rap.MisAJour, len(rap.Absents))
+	}
 	for _, q := range []string{"photocopieur", "fonds de roulement", "Londres"} {
 		r, _ := store.ListeActes(st.DB(), store.FiltreActes{Texte: q})
 		t.Logf("recherche %q : %d acte(s)", q, len(r))

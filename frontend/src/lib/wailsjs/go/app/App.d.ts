@@ -13,6 +13,8 @@ export function AnalyserFichiers(arg1:Array<string>):Promise<Array<app.Analyse>>
 
 export function ChangerCategorie(arg1:number,arg2:string):Promise<void>;
 
+export function ChangerStatut(arg1:ged.ChangeStatut):Promise<void>;
+
 export function ChoisirDossier():Promise<string>;
 
 export function ChoisirFichiers():Promise<Array<string>>;
@@ -35,7 +37,11 @@ export function GetAppInfo():Promise<app.AppInfo>;
 
 export function GetCategories():Promise<Array<store.Categorie>>;
 
+export function GetTableauDeBord():Promise<app.TableauDeBord>;
+
 export function Importer(arg1:Array<ged.Demande>):Promise<Array<ged.Resultat>>;
+
+export function ImporterExportCSV(arg1:string):Promise<ged.RapportExport>;
 
 export function ListeActes(arg1:store.FiltreActes):Promise<Array<store.ActeResume>>;
 

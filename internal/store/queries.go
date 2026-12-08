@@ -222,20 +222,21 @@ type Acte struct {
 	AfficheLe     string `json:"afficheLe"`
 	AfficheMode   string `json:"afficheMode"`
 	Notes         string `json:"notes"`
-	Dossier       string `json:"dossier"` // relatif au dossier de stockage
+	Dossier       string `json:"dossier"`    // relatif au dossier de stockage
+	EtatDemact    string `json:"etatDemact"` // « Validé »… lu dans l'export CSV
 	CreeLe        string `json:"creeLe"`
 	ModifieLe     string `json:"modifieLe"`
 }
 
 const acteCols = `id, uai, annee, numero, emetteur, transmissible, objet, COALESCE(seance_id, 0), remplace,
 	pj_attendues, deliberation, details, COALESCE(categorie_id, 0), statut, affiche_le, affiche_mode, notes,
-	dossier, cree_le, modifie_le`
+	dossier, etat_demact, cree_le, modifie_le`
 
 func scanActe(sc interface{ Scan(...any) error }) (*Acte, error) {
 	a := &Acte{}
 	err := sc.Scan(&a.ID, &a.UAI, &a.Annee, &a.Numero, &a.Emetteur, &a.Transmissible, &a.Objet, &a.SeanceID,
 		&a.Remplace, &a.PJAttendues, &a.Deliberation, &a.Details, &a.CategorieID, &a.Statut, &a.AfficheLe,
-		&a.AfficheMode, &a.Notes, &a.Dossier, &a.CreeLe, &a.ModifieLe)
+		&a.AfficheMode, &a.Notes, &a.Dossier, &a.EtatDemact, &a.CreeLe, &a.ModifieLe)
 	return a, err
 }
 
@@ -267,11 +268,11 @@ func InsertActe(q Q, a *Acte) error {
 		a.Details = "{}"
 	}
 	res, err := q.ExecContext(bg, `INSERT INTO actes (uai, annee, numero, emetteur, transmissible, objet, seance_id, remplace,
-		pj_attendues, deliberation, details, categorie_id, statut, affiche_le, affiche_mode, notes, dossier, cree_le, modifie_le)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		pj_attendues, deliberation, details, categorie_id, statut, affiche_le, affiche_mode, notes, dossier, etat_demact, cree_le, modifie_le)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		a.UAI, a.Annee, a.Numero, a.Emetteur, a.Transmissible, a.Objet, nullID(a.SeanceID), a.Remplace,
 		a.PJAttendues, a.Deliberation, a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode,
-		a.Notes, a.Dossier, a.CreeLe, a.ModifieLe)
+		a.Notes, a.Dossier, a.EtatDemact, a.CreeLe, a.ModifieLe)
 	if err != nil {
 		return err
 	}
@@ -284,9 +285,9 @@ func UpdateActe(q Q, a *Acte) error {
 	a.ModifieLe = now()
 	_, err := q.ExecContext(bg, `UPDATE actes SET emetteur = ?, transmissible = ?, objet = ?, seance_id = ?, remplace = ?,
 		pj_attendues = ?, deliberation = ?, details = ?, categorie_id = ?, statut = ?, affiche_le = ?, affiche_mode = ?,
-		notes = ?, dossier = ?, modifie_le = ? WHERE id = ?`,
+		notes = ?, dossier = ?, etat_demact = ?, modifie_le = ? WHERE id = ?`,
 		a.Emetteur, a.Transmissible, a.Objet, nullID(a.SeanceID), a.Remplace, a.PJAttendues, a.Deliberation,
-		a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode, a.Notes, a.Dossier, a.ModifieLe, a.ID)
+		a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode, a.Notes, a.Dossier, a.EtatDemact, a.ModifieLe, a.ID)
 	return err
 }
 
@@ -308,6 +309,10 @@ type ActeResume struct {
 	ASonPDF       bool   `json:"aSonPdf"` // le PDF de l'acte lui-même est rangé
 	NbSuivi       int    `json:"nbSuivi"` // récépissés, accusés, bordereaux
 	Remplace      string `json:"remplace"`
+	AfficheLe     string `json:"afficheLe"`
+	// Proposition de statut, calculée d'après les documents (voir ged.Proposer).
+	Proposition       string `json:"proposition"`
+	PropositionRaison string `json:"propositionRaison"`
 }
 
 // FiltreActes restreint la liste des actes. Les champs vides ne filtrent pas.
@@ -326,7 +331,7 @@ func ListeActes(q Q, f FiltreActes) ([]ActeResume, error) {
 		(SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role = 'piece_jointe'),
 		EXISTS (SELECT 1 FROM documents d WHERE d.acte_id = a.id AND d.role = 'acte'),
 		(SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role IN ('recepisse', 'accuse_reception', 'bordereau')),
-		a.remplace
+		a.remplace, a.affiche_le
 		FROM actes a
 		LEFT JOIN categories c ON c.id = a.categorie_id
 		LEFT JOIN seances s ON s.id = a.seance_id
@@ -362,7 +367,7 @@ func ListeActes(q Q, f FiltreActes) ([]ActeResume, error) {
 	for rows.Next() {
 		var r ActeResume
 		if err := rows.Scan(&r.ID, &r.UAI, &r.Annee, &r.Numero, &r.Emetteur, &r.Transmissible, &r.Objet, &r.Categorie,
-			&r.Statut, &r.SeanceNumero, &r.SeanceDate, &r.PJAttendues, &r.PJPresentes, &r.ASonPDF, &r.NbSuivi, &r.Remplace); err != nil {
+			&r.Statut, &r.SeanceNumero, &r.SeanceDate, &r.PJAttendues, &r.PJPresentes, &r.ASonPDF, &r.NbSuivi, &r.Remplace, &r.AfficheLe); err != nil {
 			return nil, err
 		}
 		out = append(out, r)

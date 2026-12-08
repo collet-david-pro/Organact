@@ -113,8 +113,10 @@ func (a *App) Quit() { wruntime.Quit(a.ctx) }
 // ChoisirFichiers ouvre la boîte de dialogue Windows de sélection de PDF.
 func (a *App) ChoisirFichiers() ([]string, error) {
 	return wruntime.OpenMultipleFilesDialog(a.ctx, wruntime.OpenDialogOptions{
-		Title:   "Ajouter des actes",
-		Filters: []wruntime.FileFilter{{DisplayName: "Documents PDF (*.pdf)", Pattern: "*.pdf;*.PDF"}},
+		Title: "Ajouter des actes",
+		Filters: []wruntime.FileFilter{
+			{DisplayName: "Documents Dém'Act (*.pdf, *.csv)", Pattern: "*.pdf;*.PDF;*.csv;*.CSV"},
+		},
 	})
 }
 
