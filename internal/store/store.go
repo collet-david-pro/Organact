@@ -52,7 +52,7 @@ func Open(root string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s, err := open(root, filepath.Join(dataDir, DBFile))
+	s, err := open(root, filepath.Join(dataDir, DBFile), true)
 	if err != nil {
 		release()
 		return nil, err
@@ -61,7 +61,7 @@ func Open(root string) (*Store, error) {
 	return s, nil
 }
 
-func open(root, dbPath string) (*Store, error) {
+func open(root, dbPath string, sauvegarde bool) (*Store, error) {
 	existed := fileExists(dbPath)
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
@@ -88,9 +88,11 @@ func open(root, dbPath string) (*Store, error) {
 			db.Close()
 			return nil, err
 		}
-		if _, err := s.Backup(); err != nil {
-			db.Close()
-			return nil, fmt.Errorf("sauvegarde automatique impossible : %w", err)
+		if sauvegarde {
+			if _, err := s.Backup(); err != nil {
+				db.Close()
+				return nil, fmt.Errorf("sauvegarde automatique impossible : %w", err)
+			}
 		}
 	}
 	if err := s.migrate(); err != nil {

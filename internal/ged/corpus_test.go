@@ -95,6 +95,25 @@ func TestCorpusImport(t *testing.T) {
 		}
 	}
 	t.Logf("propositions de statut : %v", props)
+	for _, complet := range []bool{false, true} {
+		r, err := g.VerifierIntegrite(complet)
+		if err != nil || len(r.Anomalies) != 0 {
+			t.Errorf("intégrité après import : %v, %+v", err, r)
+		} else {
+			t.Logf("contrôle d'intégrité (complet=%v) : %d fichiers en %s, aucune anomalie", complet, r.Fichiers, r.Duree)
+		}
+	}
+	if l, err := g.PropositionsReclassement(); err == nil {
+		t.Logf("reclassement : %d proposition(s) avec les règles d'origine", len(l))
+	}
+	archive := filepath.Join(t.TempDir(), "sauvegarde.zip")
+	if m, err := g.SauvegardeComplete(archive, "test"); err != nil {
+		t.Errorf("sauvegarde complète : %v", err)
+	} else {
+		info, _ := os.Stat(archive)
+		t.Logf("sauvegarde complète : %d actes, %d documents, %d Mo", m.Actes, m.Documents, info.Size()>>20)
+	}
+
 	// PDF de la séance la plus fournie et registre de l'année.
 	seances, _ := store.ListeSeances(st.DB(), "2025-2026")
 	var meilleure store.SeanceResume
