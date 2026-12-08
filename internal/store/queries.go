@@ -1,0 +1,530 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+)
+
+// Rôles des documents.
+const (
+	RoleActe        = "acte"
+	RoleRecepisse   = "recepisse"
+	RoleAccuse      = "accuse_reception"
+	RoleBordereau   = "bordereau"
+	RolePieceJointe = "piece_jointe"
+	RolePV          = "pv"
+	RoleDerive      = "derive"
+	RoleAutre       = "autre"
+)
+
+// Statuts de suivi d'un acte (voir le cahier des charges, section 5).
+const (
+	StatutImporte    = "importe"
+	StatutAffichable = "affichable"
+	StatutAffiche    = "affiche"
+	StatutSansSuite  = "sans_suite"
+)
+
+// Q est ce qu'ont en commun la base et une transaction : les fonctions de
+// requête acceptent l'une ou l'autre.
+type Q interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+var bg = context.Background()
+
+// DB renvoie la base, pour les lectures hors transaction.
+func (s *Store) DB() Q { return s.db }
+
+// Tx exécute fn dans une transaction, validée si fn ne renvoie pas d'erreur.
+func (s *Store) Tx(fn func(q Q) error) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	if err := fn(tx); err != nil {
+		tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+// nullID convertit un identifiant 0 en NULL.
+func nullID(id int64) any {
+	if id == 0 {
+		return nil
+	}
+	return id
+}
+
+// ---------------------------------------------------------------------------
+// Établissements
+
+type Etablissement struct {
+	UAI      string `json:"uai"`
+	Nom      string `json:"nom"`
+	Academie string `json:"academie"`
+	Adresse  string `json:"adresse"`
+}
+
+// UpsertEtablissement ajoute l'établissement s'il est inconnu, et complète
+// les champs vides d'un établissement connu.
+func UpsertEtablissement(q Q, e Etablissement) error {
+	_, err := q.ExecContext(bg, `INSERT INTO etablissements (uai, nom, academie, adresse) VALUES (?, ?, ?, ?)
+		ON CONFLICT(uai) DO UPDATE SET
+			nom = CASE WHEN nom = '' THEN excluded.nom ELSE nom END,
+			academie = CASE WHEN academie = '' THEN excluded.academie ELSE academie END,
+			adresse = CASE WHEN adresse = '' THEN excluded.adresse ELSE adresse END`,
+		e.UAI, e.Nom, e.Academie, e.Adresse)
+	return err
+}
+
+func Etablissements(q Q) ([]Etablissement, error) {
+	rows, err := q.QueryContext(bg, "SELECT uai, nom, academie, adresse FROM etablissements ORDER BY nom, uai")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Etablissement
+	for rows.Next() {
+		var e Etablissement
+		if err := rows.Scan(&e.UAI, &e.Nom, &e.Academie, &e.Adresse); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// ---------------------------------------------------------------------------
+// Catégories
+
+type Categorie struct {
+	ID    int64  `json:"id"`
+	Nom   string `json:"nom"`
+	Ordre int    `json:"ordre"`
+}
+
+// InitCategories crée les catégories par défaut si la table est vide.
+func InitCategories(q Q, noms []string) error {
+	var n int
+	if err := q.QueryRowContext(bg, "SELECT COUNT(*) FROM categories").Scan(&n); err != nil || n > 0 {
+		return err
+	}
+	for i, nom := range noms {
+		if _, err := q.ExecContext(bg, "INSERT INTO categories (nom, ordre) VALUES (?, ?)", nom, i); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func Categories(q Q) ([]Categorie, error) {
+	rows, err := q.QueryContext(bg, "SELECT id, nom, ordre FROM categories ORDER BY ordre, nom")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Categorie
+	for rows.Next() {
+		var c Categorie
+		if err := rows.Scan(&c.ID, &c.Nom, &c.Ordre); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// CategorieID renvoie l'identifiant d'une catégorie, créée si besoin.
+func CategorieID(q Q, nom string) (int64, error) {
+	nom = strings.TrimSpace(nom)
+	if nom == "" {
+		return 0, nil
+	}
+	var id int64
+	err := q.QueryRowContext(bg, "SELECT id FROM categories WHERE nom = ?", nom).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	res, err := q.ExecContext(bg, "INSERT INTO categories (nom, ordre) VALUES (?, (SELECT COALESCE(MAX(ordre), 0) + 1 FROM categories))", nom)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// ---------------------------------------------------------------------------
+// Séances
+
+type Seance struct {
+	ID          int64  `json:"id"`
+	UAI         string `json:"uai"`
+	Annee       string `json:"annee"`
+	Emetteur    string `json:"emetteur"`
+	Numero      int    `json:"numero"`
+	ReunieLe    string `json:"reunieLe"` // AAAA-MM-JJ
+	ConvoqueeLe string `json:"convoqueeLe"`
+	Presidence  string `json:"presidence"`
+}
+
+// UpsertSeance enregistre une séance et renvoie son identifiant. Les champs
+// vides d'une séance connue sont complétés.
+func UpsertSeance(q Q, se Seance) (int64, error) {
+	var id int64
+	err := q.QueryRowContext(bg, `INSERT INTO seances (uai, annee, emetteur, numero, reunie_le, convoquee_le, presidence)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(uai, annee, emetteur, numero) DO UPDATE SET
+			reunie_le = CASE WHEN reunie_le = '' THEN excluded.reunie_le ELSE reunie_le END,
+			convoquee_le = CASE WHEN convoquee_le = '' THEN excluded.convoquee_le ELSE convoquee_le END,
+			presidence = CASE WHEN presidence = '' THEN excluded.presidence ELSE presidence END
+		RETURNING id`,
+		se.UAI, se.Annee, se.Emetteur, se.Numero, se.ReunieLe, se.ConvoqueeLe, se.Presidence).Scan(&id)
+	return id, err
+}
+
+// SeanceParID renvoie une séance, ou nil.
+func SeanceParID(q Q, id int64) (*Seance, error) {
+	var s Seance
+	err := q.QueryRowContext(bg, "SELECT id, uai, annee, emetteur, numero, reunie_le, convoquee_le, presidence FROM seances WHERE id = ?", id).
+		Scan(&s.ID, &s.UAI, &s.Annee, &s.Emetteur, &s.Numero, &s.ReunieLe, &s.ConvoqueeLe, &s.Presidence)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return &s, err
+}
+
+// ---------------------------------------------------------------------------
+// Actes
+
+type Acte struct {
+	ID            int64  `json:"id"`
+	UAI           string `json:"uai"`
+	Annee         string `json:"annee"`
+	Numero        string `json:"numero"`
+	Emetteur      string `json:"emetteur"`
+	Transmissible bool   `json:"transmissible"`
+	Objet         string `json:"objet"`
+	SeanceID      int64  `json:"seanceId"`
+	Remplace      string `json:"remplace"`
+	PJAttendues   int    `json:"pjAttendues"` // -1 : inconnu
+	Deliberation  string `json:"deliberation"`
+	Details       string `json:"details"` // JSON : vote, champs propres au modèle…
+	CategorieID   int64  `json:"categorieId"`
+	Statut        string `json:"statut"`
+	AfficheLe     string `json:"afficheLe"`
+	AfficheMode   string `json:"afficheMode"`
+	Notes         string `json:"notes"`
+	Dossier       string `json:"dossier"` // relatif au dossier de stockage
+	CreeLe        string `json:"creeLe"`
+	ModifieLe     string `json:"modifieLe"`
+}
+
+const acteCols = `id, uai, annee, numero, emetteur, transmissible, objet, COALESCE(seance_id, 0), remplace,
+	pj_attendues, deliberation, details, COALESCE(categorie_id, 0), statut, affiche_le, affiche_mode, notes,
+	dossier, cree_le, modifie_le`
+
+func scanActe(sc interface{ Scan(...any) error }) (*Acte, error) {
+	a := &Acte{}
+	err := sc.Scan(&a.ID, &a.UAI, &a.Annee, &a.Numero, &a.Emetteur, &a.Transmissible, &a.Objet, &a.SeanceID,
+		&a.Remplace, &a.PJAttendues, &a.Deliberation, &a.Details, &a.CategorieID, &a.Statut, &a.AfficheLe,
+		&a.AfficheMode, &a.Notes, &a.Dossier, &a.CreeLe, &a.ModifieLe)
+	return a, err
+}
+
+// ActeParID renvoie un acte, ou nil s'il n'existe pas.
+func ActeParID(q Q, id int64) (*Acte, error) {
+	a, err := scanActe(q.QueryRowContext(bg, "SELECT "+acteCols+" FROM actes WHERE id = ?", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return a, err
+}
+
+// ActeParRef renvoie l'acte d'une référence, ou nil s'il est inconnu.
+func ActeParRef(q Q, uai, annee, numero string) (*Acte, error) {
+	a, err := scanActe(q.QueryRowContext(bg, "SELECT "+acteCols+" FROM actes WHERE uai = ? AND annee = ? AND numero = ?", uai, annee, numero))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return a, err
+}
+
+// InsertActe enregistre un nouvel acte et renseigne son identifiant.
+func InsertActe(q Q, a *Acte) error {
+	a.CreeLe, a.ModifieLe = now(), now()
+	if a.Statut == "" {
+		a.Statut = StatutImporte
+	}
+	if a.Details == "" {
+		a.Details = "{}"
+	}
+	res, err := q.ExecContext(bg, `INSERT INTO actes (uai, annee, numero, emetteur, transmissible, objet, seance_id, remplace,
+		pj_attendues, deliberation, details, categorie_id, statut, affiche_le, affiche_mode, notes, dossier, cree_le, modifie_le)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.UAI, a.Annee, a.Numero, a.Emetteur, a.Transmissible, a.Objet, nullID(a.SeanceID), a.Remplace,
+		a.PJAttendues, a.Deliberation, a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode,
+		a.Notes, a.Dossier, a.CreeLe, a.ModifieLe)
+	if err != nil {
+		return err
+	}
+	a.ID, err = res.LastInsertId()
+	return err
+}
+
+// UpdateActe enregistre toutes les colonnes modifiables d'un acte.
+func UpdateActe(q Q, a *Acte) error {
+	a.ModifieLe = now()
+	_, err := q.ExecContext(bg, `UPDATE actes SET emetteur = ?, transmissible = ?, objet = ?, seance_id = ?, remplace = ?,
+		pj_attendues = ?, deliberation = ?, details = ?, categorie_id = ?, statut = ?, affiche_le = ?, affiche_mode = ?,
+		notes = ?, dossier = ?, modifie_le = ? WHERE id = ?`,
+		a.Emetteur, a.Transmissible, a.Objet, nullID(a.SeanceID), a.Remplace, a.PJAttendues, a.Deliberation,
+		a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode, a.Notes, a.Dossier, a.ModifieLe, a.ID)
+	return err
+}
+
+// ActeResume est une ligne de la liste des actes.
+type ActeResume struct {
+	ID            int64  `json:"id"`
+	UAI           string `json:"uai"`
+	Annee         string `json:"annee"`
+	Numero        string `json:"numero"`
+	Emetteur      string `json:"emetteur"`
+	Transmissible bool   `json:"transmissible"`
+	Objet         string `json:"objet"`
+	Categorie     string `json:"categorie"`
+	Statut        string `json:"statut"`
+	SeanceNumero  int    `json:"seanceNumero"`
+	SeanceDate    string `json:"seanceDate"`
+	PJAttendues   int    `json:"pjAttendues"`
+	PJPresentes   int    `json:"pjPresentes"`
+	ASonPDF       bool   `json:"aSonPdf"` // le PDF de l'acte lui-même est rangé
+	NbSuivi       int    `json:"nbSuivi"` // récépissés, accusés, bordereaux
+	Remplace      string `json:"remplace"`
+}
+
+// FiltreActes restreint la liste des actes. Les champs vides ne filtrent pas.
+type FiltreActes struct {
+	Annee        string `json:"annee"`
+	CategorieID  int64  `json:"categorieId"`
+	Statut       string `json:"statut"`
+	Texte        string `json:"texte"` // recherche plein texte (objet, délibération, documents)
+	PJManquantes bool   `json:"pjManquantes"`
+}
+
+// ListeActes renvoie les actes, du plus récent au plus ancien.
+func ListeActes(q Q, f FiltreActes) ([]ActeResume, error) {
+	query := `SELECT a.id, a.uai, a.annee, a.numero, a.emetteur, a.transmissible, a.objet, COALESCE(c.nom, ''), a.statut,
+		COALESCE(s.numero, 0), COALESCE(s.reunie_le, ''), a.pj_attendues,
+		(SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role = 'piece_jointe'),
+		EXISTS (SELECT 1 FROM documents d WHERE d.acte_id = a.id AND d.role = 'acte'),
+		(SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role IN ('recepisse', 'accuse_reception', 'bordereau')),
+		a.remplace
+		FROM actes a
+		LEFT JOIN categories c ON c.id = a.categorie_id
+		LEFT JOIN seances s ON s.id = a.seance_id
+		WHERE 1 = 1`
+	var args []any
+	if f.Annee != "" {
+		query += " AND a.annee = ?"
+		args = append(args, f.Annee)
+	}
+	if f.CategorieID != 0 {
+		query += " AND a.categorie_id = ?"
+		args = append(args, f.CategorieID)
+	}
+	if f.Statut != "" {
+		query += " AND a.statut = ?"
+		args = append(args, f.Statut)
+	}
+	if m := ftsQuery(f.Texte); m != "" {
+		query += ` AND a.id IN (SELECT d.acte_id FROM documents d JOIN documents_texte t ON t.rowid = d.id
+			WHERE documents_texte MATCH ? AND d.acte_id IS NOT NULL)`
+		args = append(args, m)
+	}
+	if f.PJManquantes {
+		query += " AND a.pj_attendues > (SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role = 'piece_jointe')"
+	}
+	query += " ORDER BY a.annee DESC, CAST(a.numero AS INTEGER) DESC, a.numero DESC"
+	rows, err := q.QueryContext(bg, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []ActeResume{}
+	for rows.Next() {
+		var r ActeResume
+		if err := rows.Scan(&r.ID, &r.UAI, &r.Annee, &r.Numero, &r.Emetteur, &r.Transmissible, &r.Objet, &r.Categorie,
+			&r.Statut, &r.SeanceNumero, &r.SeanceDate, &r.PJAttendues, &r.PJPresentes, &r.ASonPDF, &r.NbSuivi, &r.Remplace); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// ftsQuery transforme une saisie libre en requête FTS5 : chaque mot doit être
+// présent (préfixe accepté), les caractères spéciaux sont neutralisés.
+func ftsQuery(s string) string {
+	var terms []string
+	for _, w := range strings.FieldsFunc(s, func(r rune) bool {
+		return !(r == '-' || r == '\'' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r > 127)
+	}) {
+		w = strings.Trim(strings.ReplaceAll(w, `"`, ""), "-'")
+		if w != "" {
+			terms = append(terms, `"`+w+`"*`)
+		}
+	}
+	return strings.Join(terms, " ")
+}
+
+// Annees renvoie les années scolaires présentes, de la plus récente à la plus ancienne.
+func Annees(q Q) ([]string, error) {
+	rows, err := q.QueryContext(bg, "SELECT DISTINCT annee FROM actes ORDER BY annee DESC")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var a string
+		if err := rows.Scan(&a); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+// ---------------------------------------------------------------------------
+// Documents
+
+type Document struct {
+	ID               int64  `json:"id"`
+	ActeID           int64  `json:"acteId"`
+	SeanceID         int64  `json:"seanceId"`
+	Ref              string `json:"ref"`
+	Role             string `json:"role"`
+	Libelle          string `json:"libelle"`
+	Ordre            int    `json:"ordre"`
+	Chemin           string `json:"chemin"` // relatif au dossier de stockage
+	NomOrigine       string `json:"nomOrigine"`
+	SHA256           string `json:"sha256"`
+	Taille           int64  `json:"taille"`
+	FichierModifieLe string `json:"fichierModifieLe"`
+	Details          string `json:"details"`
+	ImporteLe        string `json:"importeLe"`
+}
+
+const documentCols = `id, COALESCE(acte_id, 0), COALESCE(seance_id, 0), ref, role, libelle, ordre, chemin, nom_origine,
+	sha256, taille, fichier_modifie_le, details, importe_le`
+
+func scanDocuments(rows *sql.Rows, err error) ([]Document, error) {
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Document{}
+	for rows.Next() {
+		var d Document
+		if err := rows.Scan(&d.ID, &d.ActeID, &d.SeanceID, &d.Ref, &d.Role, &d.Libelle, &d.Ordre, &d.Chemin,
+			&d.NomOrigine, &d.SHA256, &d.Taille, &d.FichierModifieLe, &d.Details, &d.ImporteLe); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// InsertDocument enregistre un document et son texte pour la recherche.
+func InsertDocument(q Q, d *Document, texte string) error {
+	d.ImporteLe = now()
+	if d.Details == "" {
+		d.Details = "{}"
+	}
+	res, err := q.ExecContext(bg, `INSERT INTO documents (acte_id, seance_id, ref, role, libelle, ordre, chemin, nom_origine,
+		sha256, taille, fichier_modifie_le, details, importe_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		nullID(d.ActeID), nullID(d.SeanceID), d.Ref, d.Role, d.Libelle, d.Ordre, d.Chemin, d.NomOrigine,
+		d.SHA256, d.Taille, d.FichierModifieLe, d.Details, d.ImporteLe)
+	if err != nil {
+		return err
+	}
+	if d.ID, err = res.LastInsertId(); err != nil {
+		return err
+	}
+	if strings.TrimSpace(texte) != "" {
+		_, err = q.ExecContext(bg, "INSERT INTO documents_texte (rowid, texte) VALUES (?, ?)", d.ID, texte)
+	}
+	return err
+}
+
+// DeplacerDocument change le chemin d'un document et son rattachement.
+func DeplacerDocument(q Q, id, acteID int64, chemin string) error {
+	_, err := q.ExecContext(bg, "UPDATE documents SET chemin = ?, acte_id = ? WHERE id = ?", chemin, nullID(acteID), id)
+	return err
+}
+
+// DocumentsActe renvoie les documents d'un acte, dans l'ordre d'affichage.
+func DocumentsActe(q Q, acteID int64) ([]Document, error) {
+	return scanDocuments(q.QueryContext(bg, `SELECT `+documentCols+` FROM documents WHERE acte_id = ?
+		ORDER BY CASE role WHEN 'acte' THEN 0 WHEN 'piece_jointe' THEN 1 WHEN 'derive' THEN 2 ELSE 3 END, ordre, id`, acteID))
+}
+
+// DocumentsEnAttente renvoie les documents de suivi dont l'acte est inconnu.
+func DocumentsEnAttente(q Q, ref string) ([]Document, error) {
+	return scanDocuments(q.QueryContext(bg, "SELECT "+documentCols+" FROM documents WHERE acte_id IS NULL AND ref = ?", ref))
+}
+
+// DocumentsParEmpreinte renvoie les documents ayant ce contenu exact.
+func DocumentsParEmpreinte(q Q, sha string) ([]Document, error) {
+	return scanDocuments(q.QueryContext(bg, "SELECT "+documentCols+" FROM documents WHERE sha256 = ?", sha))
+}
+
+// DocumentParID renvoie un document, ou nil.
+func DocumentParID(q Q, id int64) (*Document, error) {
+	docs, err := scanDocuments(q.QueryContext(bg, "SELECT "+documentCols+" FROM documents WHERE id = ?", id))
+	if err != nil || len(docs) == 0 {
+		return nil, err
+	}
+	return &docs[0], nil
+}
+
+// ProchainOrdre renvoie le rang à donner à une nouvelle pièce jointe.
+func ProchainOrdre(q Q, acteID int64, role string) (int, error) {
+	var n int
+	err := q.QueryRowContext(bg, "SELECT COALESCE(MAX(ordre), 0) + 1 FROM documents WHERE acte_id = ? AND role = ?", acteID, role).Scan(&n)
+	return n, err
+}
+
+// ---------------------------------------------------------------------------
+// Journal et paramètres
+
+// Journaliser inscrit une opération au journal.
+func Journaliser(q Q, action string, acteID int64, details string) error {
+	_, err := q.ExecContext(bg, "INSERT INTO journal (quand, action, acte_id, details) VALUES (?, ?, ?, ?)",
+		now(), action, nullID(acteID), details)
+	return err
+}
+
+// Parametre renvoie la valeur d'un paramètre, ou def s'il n'est pas défini.
+func Parametre(q Q, cle, def string) (string, error) {
+	var v string
+	err := q.QueryRowContext(bg, "SELECT valeur FROM parametres WHERE cle = ?", cle).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return def, nil
+	}
+	return v, err
+}
+
+// SetParametre enregistre un paramètre.
+func SetParametre(q Q, cle, valeur string) error {
+	_, err := q.ExecContext(bg, "INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur", cle, valeur)
+	return err
+}

@@ -1,11 +1,14 @@
 <script lang="ts">
   // Structure de l'application : menu latéral, barre supérieure et page courante.
-  import { FilePlus2, FolderKanban, Info, LayoutDashboard, Moon, Power, Sun } from '@lucide/svelte'
+  import { DatabaseZap, FilePlus2, Files, FolderKanban, Info, LayoutDashboard, Moon, Power, Sun } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { Api } from './lib/api'
+  import Toasts from './lib/components/Toasts.svelte'
   import { navigate, route, setTheme, theme, type Page } from './lib/state.svelte'
   import About from './pages/About.svelte'
   import Accueil from './pages/Accueil.svelte'
+  import Acte from './pages/Acte.svelte'
+  import Actes from './pages/Actes.svelte'
   import Ajout from './pages/Ajout.svelte'
 
   type NavItem = { page: Page; label: string; icon: Component<{ size?: number; class?: string }> }
@@ -14,17 +17,24 @@
       title: '',
       items: [
         { page: 'accueil', label: 'Accueil', icon: LayoutDashboard },
+        { page: 'actes', label: 'Actes', icon: Files },
         { page: 'ajout', label: 'Ajouter des actes', icon: FilePlus2 },
       ],
     },
     { title: 'Outils', items: [{ page: 'apropos', label: 'À propos', icon: Info }] },
   ]
 
-  const pages: Record<Page, Component> = { accueil: Accueil, ajout: Ajout, apropos: About }
+  const pages: Record<Page, Component> = { accueil: Accueil, ajout: Ajout, actes: Actes, acte: Acte, apropos: About }
   const CurrentPage = $derived(pages[route.page])
 
   let version = $state('')
-  void Api.GetAppInfo().then((info) => (version = info.version))
+  let erreur = $state('')
+  let stockage = $state('')
+  void Api.GetAppInfo().then((info) => {
+    version = info.version
+    erreur = info.erreur
+    stockage = info.stockage
+  })
 
   const isDark = $derived(theme.choice === 'dark' || (theme.choice === 'system' && document.documentElement.classList.contains('dark')))
 </script>
@@ -52,7 +62,7 @@
           {#each group.items as item}
             {@const Icon = item.icon}
             <button
-              class="flex h-8 w-full cursor-pointer items-center gap-3 rounded-control px-3 text-[13.5px] transition-colors {route.page === item.page
+              class="flex h-8 w-full cursor-pointer items-center gap-3 rounded-control px-3 text-[13.5px] transition-colors {route.page === item.page || (item.page === 'actes' && route.page === 'acte')
                 ? 'bg-sidebar-active font-medium text-white'
                 : 'hover:bg-sidebar-active/60 hover:text-white'}"
               onclick={() => navigate(item.page)}
@@ -82,10 +92,25 @@
 
     <main class="min-h-0 flex-1 overflow-y-auto">
       <div class="mx-auto max-w-[1400px] px-8 py-7">
-        {#key route.page}
-          <CurrentPage />
-        {/key}
+        {#if erreur}
+          <div class="card mx-auto mt-10 max-w-2xl p-6">
+            <div class="flex items-start gap-3">
+              <DatabaseZap size={22} class="mt-0.5 shrink-0 text-danger" />
+              <div class="space-y-2 text-[13.5px]">
+                <p class="font-semibold">Les données d'Organ'act ne peuvent pas être ouvertes</p>
+                <p>{erreur}</p>
+                <p class="text-muted">Dossier de stockage : <span class="font-mono">{stockage}</span></p>
+              </div>
+            </div>
+          </div>
+        {:else}
+          {#key route.page + JSON.stringify(route.params)}
+            <CurrentPage />
+          {/key}
+        {/if}
       </div>
     </main>
   </div>
 </div>
+
+<Toasts />

@@ -113,6 +113,11 @@ func (c Config) Classer(objet, deliberation string) Resultat {
 	return Resultat{ARanger, "aucun indice reconnu"}
 }
 
+// EstGenerique indique un objet qui ne dit pas de quoi parle l'acte
+// (« Passation de conventions, de contrats et de marchés ») : le titre de
+// l'acte se lit alors dans sa délibération.
+func (c Config) EstGenerique(objet string) bool { return c.generique(objet) != nil }
+
 func (c Config) generique(objet string) *Modele {
 	o := simplifier(objet)
 	for i := range c.Generiques {

@@ -46,6 +46,7 @@ func main() {
 		AssetServer:      &assetserver.Options{Assets: assets},
 		BackgroundColour: &options.RGBA{R: 245, G: 246, B: 250, A: 1},
 		OnStartup:        service.Startup,
+		OnShutdown:       service.Shutdown,
 		Bind:             []any{service},
 		// Glisser-déposer de fichiers depuis l'Explorateur.
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true, DisableWebViewDrop: true},

@@ -1,0 +1,151 @@
+package store
+
+import (
+	"fmt"
+	"time"
+)
+
+// migration fait évoluer le schéma. Les migrations sont appliquées dans
+// l'ordre, une seule fois, chacune dans une transaction. Ne jamais modifier
+// une migration publiée : en ajouter une nouvelle.
+type migration struct {
+	version     int
+	description string
+	sql         string
+}
+
+var migrations = []migration{
+	{1, "schéma initial", `
+CREATE TABLE etablissements (
+	uai      TEXT PRIMARY KEY,
+	nom      TEXT NOT NULL DEFAULT '',
+	academie TEXT NOT NULL DEFAULT '',
+	adresse  TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE categories (
+	id    INTEGER PRIMARY KEY,
+	nom   TEXT NOT NULL UNIQUE,
+	ordre INTEGER NOT NULL DEFAULT 0
+);
+
+-- Séances du CA ou de la CP, déduites des actes.
+CREATE TABLE seances (
+	id           INTEGER PRIMARY KEY,
+	uai          TEXT NOT NULL,
+	annee        TEXT NOT NULL,
+	emetteur     TEXT NOT NULL,
+	numero       INTEGER NOT NULL,
+	reunie_le    TEXT NOT NULL DEFAULT '',
+	convoquee_le TEXT NOT NULL DEFAULT '',
+	presidence   TEXT NOT NULL DEFAULT '',
+	UNIQUE (uai, annee, emetteur, numero)
+);
+
+-- Un acte est identifié par son établissement, son année scolaire et son
+-- numéro d'enregistrement (« 4-1 » pour un rectificatif).
+CREATE TABLE actes (
+	id           INTEGER PRIMARY KEY,
+	uai          TEXT NOT NULL,
+	annee        TEXT NOT NULL,
+	numero       TEXT NOT NULL,
+	emetteur     TEXT NOT NULL DEFAULT '',
+	transmissible INTEGER NOT NULL DEFAULT 0,
+	objet        TEXT NOT NULL DEFAULT '',
+	seance_id    INTEGER REFERENCES seances(id) ON DELETE SET NULL,
+	remplace     TEXT NOT NULL DEFAULT '',
+	pj_attendues INTEGER NOT NULL DEFAULT -1,
+	deliberation TEXT NOT NULL DEFAULT '',
+	details      TEXT NOT NULL DEFAULT '{}',
+	categorie_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+	statut       TEXT NOT NULL DEFAULT 'importe',
+	affiche_le   TEXT NOT NULL DEFAULT '',
+	affiche_mode TEXT NOT NULL DEFAULT '',
+	notes        TEXT NOT NULL DEFAULT '',
+	dossier      TEXT NOT NULL DEFAULT '',
+	cree_le      TEXT NOT NULL,
+	modifie_le   TEXT NOT NULL,
+	UNIQUE (uai, annee, numero)
+);
+CREATE INDEX actes_annee ON actes(annee);
+
+-- Fichiers rangés dans le dossier de stockage. Un document de suivi dont
+-- l'acte n'est pas encore connu garde sa référence (ref) et un acte_id nul.
+CREATE TABLE documents (
+	id          INTEGER PRIMARY KEY,
+	acte_id     INTEGER REFERENCES actes(id) ON DELETE CASCADE,
+	seance_id   INTEGER REFERENCES seances(id) ON DELETE SET NULL,
+	ref         TEXT NOT NULL DEFAULT '',
+	role        TEXT NOT NULL,
+	libelle     TEXT NOT NULL DEFAULT '',
+	ordre       INTEGER NOT NULL DEFAULT 0,
+	chemin      TEXT NOT NULL UNIQUE,
+	nom_origine TEXT NOT NULL DEFAULT '',
+	sha256      TEXT NOT NULL,
+	taille      INTEGER NOT NULL,
+	fichier_modifie_le TEXT NOT NULL,
+	details     TEXT NOT NULL DEFAULT '{}',
+	importe_le  TEXT NOT NULL
+);
+CREATE INDEX documents_acte ON documents(acte_id);
+CREATE INDEX documents_sha ON documents(sha256);
+CREATE INDEX documents_ref ON documents(ref);
+
+-- Texte des documents pour la recherche plein texte (rowid = documents.id).
+CREATE VIRTUAL TABLE documents_texte USING fts5(texte, tokenize = 'unicode61 remove_diacritics 2');
+
+CREATE TABLE journal (
+	id      INTEGER PRIMARY KEY,
+	quand   TEXT NOT NULL,
+	action  TEXT NOT NULL,
+	acte_id INTEGER,
+	details TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE parametres (
+	cle    TEXT PRIMARY KEY,
+	valeur TEXT NOT NULL
+);
+`},
+}
+
+func (s *Store) migrate() error {
+	if _, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS schema_version (
+		version     INTEGER PRIMARY KEY,
+		description TEXT NOT NULL,
+		applique_le TEXT NOT NULL
+	)`); err != nil {
+		return err
+	}
+	var current int
+	if err := s.db.QueryRow("SELECT COALESCE(MAX(version), 0) FROM schema_version").Scan(&current); err != nil {
+		return err
+	}
+	if current > migrations[len(migrations)-1].version {
+		return fmt.Errorf("la base a été créée par une version plus récente d'Organ'act (schéma %d) : mettez le logiciel à jour", current)
+	}
+	for _, m := range migrations {
+		if m.version <= current {
+			continue
+		}
+		tx, err := s.db.Begin()
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(m.sql); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("migration %d (%s) : %w", m.version, m.description, err)
+		}
+		if _, err := tx.Exec("INSERT INTO schema_version VALUES (?, ?, ?)", m.version, m.description, now()); err != nil {
+			tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// now renvoie l'heure locale au format enregistré en base.
+func now() string { return time.Now().Format("2006-01-02 15:04:05") }

@@ -7,7 +7,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -18,7 +20,9 @@ import (
 
 	"organact/internal/classement"
 	"organact/internal/demact"
+	"organact/internal/ged"
 	"organact/internal/pdftext"
+	"organact/internal/store"
 
 	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -31,6 +35,9 @@ type App struct {
 	ctx        context.Context
 	baseDir    string
 	classement classement.Config
+	st         *store.Store
+	ged        *ged.GED
+	erreur     string // erreur d'ouverture de la base, affichée par l'interface
 }
 
 // New crée le service. baseDir est le dossier de stockage.
@@ -38,23 +45,66 @@ func New(baseDir string) *App {
 	return &App{baseDir: baseDir, classement: classement.Defaut()}
 }
 
-// Startup est appelé par Wails à l'ouverture de la fenêtre.
-func (a *App) Startup(ctx context.Context) { a.ctx = ctx }
+// Startup est appelé par Wails à l'ouverture de la fenêtre : ouverture de la
+// base (verrou, contrôle d'intégrité, sauvegarde automatique).
+func (a *App) Startup(ctx context.Context) {
+	a.ctx = ctx
+	if err := a.ouvrir(); err != nil {
+		a.erreur = err.Error()
+		log.Printf("Ouverture de la base impossible : %v", err)
+	}
+}
+
+func (a *App) ouvrir() error {
+	st, err := store.Open(a.baseDir)
+	if err != nil {
+		return err
+	}
+	g, err := ged.New(st, a.classement)
+	if err != nil {
+		st.Close()
+		return err
+	}
+	a.st, a.ged = st, g
+	return nil
+}
+
+// Shutdown est appelé par Wails à la fermeture : la base est fermée et le
+// verrou libéré.
+func (a *App) Shutdown(context.Context) {
+	if a.st != nil {
+		a.st.Close()
+	}
+}
 
 // AppInfo décrit l'application pour l'écran « À propos » et la barre latérale.
 type AppInfo struct {
 	Version  string `json:"version"`
 	Stockage string `json:"stockage"`
+	Erreur   string `json:"erreur"` // base inaccessible : l'interface l'affiche à la place des pages
 }
 
-// GetAppInfo renvoie la version et le dossier de stockage.
+// GetAppInfo renvoie la version, le dossier de stockage et l'éventuelle erreur d'ouverture.
 func (a *App) GetAppInfo() AppInfo {
-	return AppInfo{Version: Version, Stockage: a.baseDir}
+	return AppInfo{Version: Version, Stockage: a.baseDir, Erreur: a.erreur}
 }
 
-// GetCategories renvoie les catégories thématiques disponibles.
-func (a *App) GetCategories() []string {
-	return a.classement.Categories
+var errBase = errors.New("base de données indisponible")
+
+// GetCategories renvoie les catégories thématiques.
+func (a *App) GetCategories() ([]store.Categorie, error) {
+	if a.st == nil {
+		return nil, errBase
+	}
+	return store.Categories(a.st.DB())
+}
+
+// GetAnnees renvoie les années scolaires présentes, de la plus récente à la plus ancienne.
+func (a *App) GetAnnees() ([]string, error) {
+	if a.st == nil {
+		return nil, errBase
+	}
+	return store.Annees(a.st.DB())
 }
 
 // Quit ferme l'application.

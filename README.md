@@ -6,7 +6,7 @@ Logiciel de bureau pour **ranger et suivre les actes administratifs** des établ
 - **Windows 10 et 11**, version portable : un seul `.exe`, sans installation ni droits administrateur.
 - **Licence MIT.**
 
-> Projet en cours de développement. Seule la reconnaissance des documents est disponible pour l'instant.
+> Projet en cours de développement.
 
 ## Ce que fait Organ'act
 
@@ -14,9 +14,13 @@ Logiciel de bureau pour **ranger et suivre les actes administratifs** des établ
   - les actes du conseil d'administration, de la commission permanente et du chef d'établissement (objet, numéro, année scolaire, séance, vote, nombre de pièces jointes) ;
   - les récépissés de transmission, les accusés de réception et les bordereaux d'instruction, rattachés automatiquement à leur acte.
 - **Propose une catégorie** pour chaque acte (Budget et Finances, Conventions, Voyages scolaires…), que l'utilisateur confirme ou corrige.
-- **Ajout en masse** : on dépose plusieurs PDF ou un dossier entier, et un tableau récapitule ce qui a été reconnu.
+- **Ajout en masse** : on dépose plusieurs PDF ou un dossier entier, un tableau récapitule ce qui a été reconnu, puis tout est rangé en un clic.
+- **Range les documents** dans `Actes/<année>/<catégorie>/<numéro> - <titre>/`, visibles dans l'Explorateur. Les fichiers d'origine ne sont jamais modifiés ; les copies rangées sont en lecture seule.
+- **Pièces jointes** : le nombre annoncé dans l'acte est suivi, les pièces se déposent sur la fiche de l'acte (tout format).
+- **Recherche plein texte** dans les actes et tous leurs documents.
+- **Base locale SQLite**, sauvegardée automatiquement à chaque ouverture ; un fichier `acte.json` dans chaque dossier d'acte permet de la reconstruire.
 
-À venir : enregistrement dans une base locale, demande et rangement des pièces jointes, suivi de l'affichage des actes, signature et annotation des PDF, PDF combiné de l'acte et de ses pièces, recherche plein texte, sauvegardes.
+À venir : suivi de l'affichage des actes, signature et annotation des PDF, PDF combiné de l'acte et de ses pièces, contrôle d'intégrité du dossier, sauvegarde complète.
 
 ## Technique
 
@@ -26,6 +30,7 @@ Logiciel de bureau pour **ranger et suivre les actes administratifs** des établ
 | Application de bureau | [Wails v2](https://wails.io) (WebView2) |
 | Interface | Svelte 5, TypeScript, Tailwind CSS 4 |
 | Lecture des PDF | [ledongthuc/pdf](https://github.com/ledongthuc/pdf) (BSD) |
+| Base de données | SQLite via [modernc.org/sqlite](https://gitlab.com/cznic/sqlite) (Go pur, BSD) |
 
 Structure :
 
@@ -34,6 +39,8 @@ main.go                 point d'entrée (fenêtre Wails)
 internal/pdftext/       extraction du texte des PDF, ligne par ligne
 internal/demact/        reconnaissance des documents Dém'Act et de l'export CSV
 internal/classement/    proposition de catégorie
+internal/store/         base SQLite (schéma, migrations, sauvegardes, verrou)
+internal/ged/           rangement des documents dans le dossier de stockage
 internal/app/           services exposés à l'interface
 frontend/               interface Svelte
 ```

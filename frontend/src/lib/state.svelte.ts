@@ -1,11 +1,27 @@
-// État global de l'interface (runes Svelte 5) : navigation et thème.
+// État global de l'interface (runes Svelte 5) : navigation, notifications et thème.
 
-export type Page = 'accueil' | 'ajout' | 'apropos'
+export type Page = 'accueil' | 'ajout' | 'actes' | 'acte' | 'apropos'
 
-export const route = $state<{ page: Page }>({ page: 'accueil' })
+export type RouteParams = { acteId?: number; pjManquantes?: boolean }
 
-export function navigate(page: Page) {
+export const route = $state<{ page: Page; params: RouteParams }>({ page: 'accueil', params: {} })
+
+export function navigate(page: Page, params: RouteParams = {}) {
   route.page = page
+  route.params = params
+}
+
+// Notifications éphémères (coin inférieur droit).
+export type Toast = { id: number; kind: 'success' | 'error' | 'info'; text: string }
+export const toasts = $state<Toast[]>([])
+let toastId = 0
+export function notify(text: string, kind: Toast['kind'] = 'success') {
+  const id = ++toastId
+  toasts.push({ id, kind, text })
+  setTimeout(() => {
+    const i = toasts.findIndex((t) => t.id === id)
+    if (i >= 0) toasts.splice(i, 1)
+  }, kind === 'error' ? 8000 : 4000)
 }
 
 // Thème clair / sombre / système, mémorisé dans le WebView (dossier de

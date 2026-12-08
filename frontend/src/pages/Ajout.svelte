@@ -1,19 +1,22 @@
 <script lang="ts">
   // Ajout en masse : l'utilisateur dépose ou choisit des PDF (ou des
   // dossiers) ; Organ'act les lit et présente ce qu'il a reconnu, acte par
-  // acte, avec la catégorie proposée. L'enregistrement dans la GED viendra
-  // avec la base de données.
-  import { AlertTriangle, Copy, FileQuestion, FileText, FolderOpen, Loader2, Paperclip, Upload } from '@lucide/svelte'
+  // acte, avec la catégorie proposée. « Enregistrer » range le tout.
+  import { AlertTriangle, CheckCircle2, Copy, FileQuestion, FileText, FolderOpen, Loader2, Paperclip, Save, Upload } from '@lucide/svelte'
   import { onDestroy, onMount } from 'svelte'
-  import { Api, type Analyse } from '../lib/api'
+  import { Api, emetteurs, type Analyse, type Categorie, type Resultat } from '../lib/api'
   import EmptyState from '../lib/components/EmptyState.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
+  import { navigate, notify } from '../lib/state.svelte'
   import { OnFileDrop, OnFileDropOff } from '../lib/wailsjs/runtime/runtime'
 
   type Filtre = 'actes' | 'suivi' | 'autres' | 'alertes'
 
   let resultats = $state<Analyse[]>([])
-  let categories = $state<string[]>([])
+  let categories = $state<Categorie[]>([])
+  let enregistrement = $state(false)
+  type Bilan = { ajoutes: number; rattaches: number; attente: number; deja: number; erreurs: Resultat[]; actesAvecPJ: number }
+  let bilan = $state<Bilan | null>(null)
   let enCours = $state(false)
   let survol = $state(false)
   let filtre = $state<Filtre>('actes')
@@ -26,9 +29,31 @@
     filtre === 'actes' ? actes : filtre === 'suivi' ? suivi : filtre === 'autres' ? autres : avecAlertes,
   )
   const pjAttendues = $derived(actes.filter((r) => !r.doublon).reduce((n, r) => n + Math.max(0, r.piecesJointes), 0))
+  const aEnregistrer = $derived(resultats.filter((r) => r.type && !r.doublon && !r.erreur))
+
+  async function enregistrer() {
+    enregistrement = true
+    try {
+      const res = await Api.Importer(aEnregistrer.map((r) => ({ chemin: r.chemin, categorie: r.type === 'acte' ? r.theme : '' })))
+      const parChemin = new Map(resultats.map((r) => [r.chemin, r]))
+      bilan = {
+        ajoutes: res.filter((r) => r.statut === 'ajoute').length,
+        rattaches: res.filter((r) => r.statut === 'rattache').length,
+        attente: res.filter((r) => r.statut === 'en_attente').length,
+        deja: res.filter((r) => r.statut === 'deja_present').length,
+        erreurs: res.filter((r) => r.statut === 'erreur'),
+        actesAvecPJ: res.filter((r) => r.statut === 'ajoute' && (parChemin.get(r.chemin)?.piecesJointes ?? 0) > 0).length,
+      }
+      resultats = []
+    } catch (e) {
+      notify(String(e), 'error')
+    } finally {
+      enregistrement = false
+    }
+  }
 
   onMount(() => {
-    void Api.GetCategories().then((c) => (categories = c))
+    void Api.GetCategories().then((c) => (categories = c)).catch((e) => notify(String(e), 'error'))
     OnFileDrop((_x, _y, paths) => {
       survol = false
       void analyser(paths)
@@ -43,6 +68,7 @@
       const nouveaux = await Api.AnalyserFichiers(chemins)
       const deja = new Set(resultats.map((r) => r.chemin))
       resultats = [...resultats, ...nouveaux.filter((r) => !deja.has(r.chemin))]
+      bilan = null
       filtre = 'actes'
     } finally {
       enCours = false
@@ -56,8 +82,6 @@
     const d = await Api.ChoisirDossier()
     if (d) await analyser([d])
   }
-
-  const emetteurs: Record<string, string> = { CA: "Conseil d'administration", CP: 'Commission permanente', CE: "Chef d'établissement" }
 </script>
 
 <svelte:window ondragenter={() => (survol = true)} ondragleave={(e) => { if (!e.relatedTarget) survol = false }} />
@@ -68,6 +92,26 @@
     <button class="btn btn-primary" onclick={choisirFichiers} disabled={enCours}><Upload size={16} />Choisir des fichiers</button>
   {/snippet}
 </PageHeader>
+
+{#if bilan}
+  <div class="card mb-4 p-5">
+    <div class="flex items-start gap-3">
+      <CheckCircle2 size={22} class="mt-0.5 shrink-0 text-success" />
+      <div class="space-y-1 text-[13.5px]">
+        <p class="font-semibold">{bilan.ajoutes} acte(s) rangé(s){bilan.rattaches ? `, ${bilan.rattaches} document(s) de suivi rattaché(s)` : ''}</p>
+        {#if bilan.attente}<p class="text-muted">{bilan.attente} document(s) de suivi attendent leur acte (dossier « _En attente »).</p>{/if}
+        {#if bilan.deja}<p class="text-muted">{bilan.deja} fichier(s) déjà présent(s), non ajouté(s).</p>{/if}
+        {#each bilan.erreurs as e}<p class="text-danger">{e.chemin.split(/[\\/]/).pop()} : {e.message}</p>{/each}
+        <div class="flex flex-wrap gap-2 pt-2">
+          {#if bilan.actesAvecPJ}
+            <button class="btn btn-primary" onclick={() => navigate('actes', { pjManquantes: true })}><Paperclip size={16} />Fournir les pièces jointes ({bilan.actesAvecPJ} acte(s))</button>
+          {/if}
+          <button class="btn btn-secondary" onclick={() => navigate('actes')}>Voir les actes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+{/if}
 
 {#if enCours}
   <div class="card flex items-center gap-3 p-5 text-[13.5px]"><Loader2 size={18} class="animate-spin text-primary" />Lecture des documents…</div>
@@ -144,7 +188,7 @@
             <td class="align-top">
               {#if r.type === 'acte'}
                 <select class="input h-8 text-[12.5px]" bind:value={r.theme} title={r.themeRaison}>
-                  {#each categories as c}<option value={c}>{c}</option>{/each}
+                  {#each categories as c}<option value={c.nom}>{c.nom}</option>{/each}
                 </select>
                 <p class="mt-1 text-[11px] text-muted">{r.themeRaison}</p>
               {/if}
@@ -157,7 +201,13 @@
     </table>
   </div>
 
-  <div class="alert alert-info mt-4 text-[13px]">
-    Aperçu de la reconnaissance : l'enregistrement dans Organ'act, avec la demande des pièces jointes, arrive à l'étape suivante.
+  <div class="sticky bottom-0 mt-4 flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-4 shadow-pop">
+    <p class="text-[13px] text-muted">
+      {aEnregistrer.filter((r) => r.type === 'acte').length} acte(s) et {aEnregistrer.filter((r) => r.type !== 'acte').length} document(s) de suivi seront rangés.
+      {#if autres.length}Les {autres.length} autre(s) fichier(s) s'ajoutent comme pièces jointes, depuis la fiche de l'acte.{/if}
+    </p>
+    <button class="btn btn-primary" disabled={enregistrement || aEnregistrer.length === 0} onclick={enregistrer}>
+      {#if enregistrement}<Loader2 size={16} class="animate-spin" />Rangement…{:else}<Save size={16} />Enregistrer{/if}
+    </button>
   </div>
 {/if}

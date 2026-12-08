@@ -59,6 +59,7 @@ export namespace app {
 	export class AppInfo {
 	    version: string;
 	    stockage: string;
+	    erreur: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new AppInfo(source);
@@ -68,6 +69,287 @@ export namespace app {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.version = source["version"];
 	        this.stockage = source["stockage"];
+	        this.erreur = source["erreur"];
+	    }
+	}
+	export class DocumentFiche {
+	    id: number;
+	    acteId: number;
+	    seanceId: number;
+	    ref: string;
+	    role: string;
+	    libelle: string;
+	    ordre: number;
+	    chemin: string;
+	    nomOrigine: string;
+	    sha256: string;
+	    taille: number;
+	    fichierModifieLe: string;
+	    details: string;
+	    importeLe: string;
+	    nom: string;
+	    infos: Record<string, any>;
+	
+	    static createFrom(source: any = {}) {
+	        return new DocumentFiche(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.acteId = source["acteId"];
+	        this.seanceId = source["seanceId"];
+	        this.ref = source["ref"];
+	        this.role = source["role"];
+	        this.libelle = source["libelle"];
+	        this.ordre = source["ordre"];
+	        this.chemin = source["chemin"];
+	        this.nomOrigine = source["nomOrigine"];
+	        this.sha256 = source["sha256"];
+	        this.taille = source["taille"];
+	        this.fichierModifieLe = source["fichierModifieLe"];
+	        this.details = source["details"];
+	        this.importeLe = source["importeLe"];
+	        this.nom = source["nom"];
+	        this.infos = source["infos"];
+	    }
+	}
+	export class Fiche {
+	    acte: store.Acte;
+	    categorie: string;
+	    seance?: store.Seance;
+	    etablissement: string;
+	    details: Record<string, any>;
+	    documents: DocumentFiche[];
+	    pjPresentes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Fiche(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.acte = this.convertValues(source["acte"], store.Acte);
+	        this.categorie = source["categorie"];
+	        this.seance = this.convertValues(source["seance"], store.Seance);
+	        this.etablissement = source["etablissement"];
+	        this.details = source["details"];
+	        this.documents = this.convertValues(source["documents"], DocumentFiche);
+	        this.pjPresentes = source["pjPresentes"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
+export namespace ged {
+	
+	export class Demande {
+	    chemin: string;
+	    categorie: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Demande(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.chemin = source["chemin"];
+	        this.categorie = source["categorie"];
+	    }
+	}
+	export class Resultat {
+	    chemin: string;
+	    statut: string;
+	    message: string;
+	    acteId: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Resultat(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.chemin = source["chemin"];
+	        this.statut = source["statut"];
+	        this.message = source["message"];
+	        this.acteId = source["acteId"];
+	    }
+	}
+
+}
+
+export namespace store {
+	
+	export class Acte {
+	    id: number;
+	    uai: string;
+	    annee: string;
+	    numero: string;
+	    emetteur: string;
+	    transmissible: boolean;
+	    objet: string;
+	    seanceId: number;
+	    remplace: string;
+	    pjAttendues: number;
+	    deliberation: string;
+	    details: string;
+	    categorieId: number;
+	    statut: string;
+	    afficheLe: string;
+	    afficheMode: string;
+	    notes: string;
+	    dossier: string;
+	    creeLe: string;
+	    modifieLe: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Acte(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.uai = source["uai"];
+	        this.annee = source["annee"];
+	        this.numero = source["numero"];
+	        this.emetteur = source["emetteur"];
+	        this.transmissible = source["transmissible"];
+	        this.objet = source["objet"];
+	        this.seanceId = source["seanceId"];
+	        this.remplace = source["remplace"];
+	        this.pjAttendues = source["pjAttendues"];
+	        this.deliberation = source["deliberation"];
+	        this.details = source["details"];
+	        this.categorieId = source["categorieId"];
+	        this.statut = source["statut"];
+	        this.afficheLe = source["afficheLe"];
+	        this.afficheMode = source["afficheMode"];
+	        this.notes = source["notes"];
+	        this.dossier = source["dossier"];
+	        this.creeLe = source["creeLe"];
+	        this.modifieLe = source["modifieLe"];
+	    }
+	}
+	export class ActeResume {
+	    id: number;
+	    uai: string;
+	    annee: string;
+	    numero: string;
+	    emetteur: string;
+	    transmissible: boolean;
+	    objet: string;
+	    categorie: string;
+	    statut: string;
+	    seanceNumero: number;
+	    seanceDate: string;
+	    pjAttendues: number;
+	    pjPresentes: number;
+	    aSonPdf: boolean;
+	    nbSuivi: number;
+	    remplace: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ActeResume(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.uai = source["uai"];
+	        this.annee = source["annee"];
+	        this.numero = source["numero"];
+	        this.emetteur = source["emetteur"];
+	        this.transmissible = source["transmissible"];
+	        this.objet = source["objet"];
+	        this.categorie = source["categorie"];
+	        this.statut = source["statut"];
+	        this.seanceNumero = source["seanceNumero"];
+	        this.seanceDate = source["seanceDate"];
+	        this.pjAttendues = source["pjAttendues"];
+	        this.pjPresentes = source["pjPresentes"];
+	        this.aSonPdf = source["aSonPdf"];
+	        this.nbSuivi = source["nbSuivi"];
+	        this.remplace = source["remplace"];
+	    }
+	}
+	export class Categorie {
+	    id: number;
+	    nom: string;
+	    ordre: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Categorie(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.nom = source["nom"];
+	        this.ordre = source["ordre"];
+	    }
+	}
+	export class FiltreActes {
+	    annee: string;
+	    categorieId: number;
+	    statut: string;
+	    texte: string;
+	    pjManquantes: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new FiltreActes(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.annee = source["annee"];
+	        this.categorieId = source["categorieId"];
+	        this.statut = source["statut"];
+	        this.texte = source["texte"];
+	        this.pjManquantes = source["pjManquantes"];
+	    }
+	}
+	export class Seance {
+	    id: number;
+	    uai: string;
+	    annee: string;
+	    emetteur: string;
+	    numero: number;
+	    reunieLe: string;
+	    convoqueeLe: string;
+	    presidence: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Seance(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.uai = source["uai"];
+	        this.annee = source["annee"];
+	        this.emetteur = source["emetteur"];
+	        this.numero = source["numero"];
+	        this.reunieLe = source["reunieLe"];
+	        this.convoqueeLe = source["convoqueeLe"];
+	        this.presidence = source["presidence"];
 	    }
 	}
 

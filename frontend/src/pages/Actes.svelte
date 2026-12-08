@@ -1,0 +1,116 @@
+<script lang="ts">
+  // Liste des actes : filtres par année, catégorie, pièces jointes
+  // manquantes, et recherche dans le texte de tous les documents.
+  import { FilePlus2, Files, Paperclip, Search } from '@lucide/svelte'
+  import { Api, dateFr, emetteurs, statuts, type ActeResume, type Categorie } from '../lib/api'
+  import EmptyState from '../lib/components/EmptyState.svelte'
+  import PageHeader from '../lib/components/PageHeader.svelte'
+  import { navigate, notify, route } from '../lib/state.svelte'
+
+  let actes = $state<ActeResume[]>([])
+  let annees = $state<string[]>([])
+  let categories = $state<Categorie[]>([])
+  let charge = $state(false)
+
+  let annee = $state('')
+  let categorieId = $state(0)
+  let texte = $state('')
+  let pjManquantes = $state(route.params.pjManquantes ?? false)
+
+  void Promise.all([Api.GetAnnees(), Api.GetCategories()]).then(([a, c]) => {
+    annees = a
+    categories = c
+  })
+
+  let timer: ReturnType<typeof setTimeout>
+  $effect(() => {
+    const f = { annee, categorieId, statut: '', texte, pjManquantes }
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      Api.ListeActes(f)
+        .then((l) => {
+          actes = l
+          charge = true
+        })
+        .catch((e) => notify(String(e), 'error'))
+    }, texte ? 250 : 0)
+  })
+
+  const filtre = $derived(annee !== '' || categorieId !== 0 || texte !== '' || pjManquantes)
+</script>
+
+<PageHeader title="Actes" subtitle={charge ? `${actes.length} acte(s)${filtre ? ' correspondant aux filtres' : ''}` : ''}>
+  {#snippet actions()}
+    <button class="btn btn-primary" onclick={() => navigate('ajout')}><FilePlus2 size={16} />Ajouter des actes</button>
+  {/snippet}
+</PageHeader>
+
+<div class="mb-4 flex flex-wrap items-center gap-2">
+  <div class="relative min-w-72 flex-1">
+    <Search size={15} class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+    <input class="input pl-9" placeholder="Rechercher dans les actes et leurs documents…" bind:value={texte} />
+  </div>
+  <select class="input w-40" bind:value={annee}>
+    <option value="">Toutes les années</option>
+    {#each annees as a}<option value={a}>{a}</option>{/each}
+  </select>
+  <select class="input w-56" bind:value={categorieId}>
+    <option value={0}>Toutes les catégories</option>
+    {#each categories as c}<option value={c.id}>{c.nom}</option>{/each}
+  </select>
+  <label class="flex h-9 cursor-pointer items-center gap-2 rounded-control border border-line bg-surface px-3 text-[13px]">
+    <input type="checkbox" bind:checked={pjManquantes} />Pièces jointes manquantes
+  </label>
+</div>
+
+{#if charge && actes.length === 0 && !filtre}
+  <div class="card">
+    <EmptyState icon={Files} title="Aucun acte enregistré" text="Ajoutez les PDF téléchargés depuis Dém'Act : ils seront lus, classés et rangés automatiquement.">
+      <button class="btn btn-primary" onclick={() => navigate('ajout')}><FilePlus2 size={16} />Ajouter des actes</button>
+    </EmptyState>
+  </div>
+{:else}
+  <div class="card overflow-x-auto">
+    <table class="table table-hover w-full text-[13px]">
+      <thead>
+        <tr>
+          <th class="w-24">N°</th>
+          <th>Objet</th>
+          <th class="w-28">Émetteur</th>
+          <th class="w-32">Séance</th>
+          <th class="w-48">Catégorie</th>
+          <th class="w-20 text-center">PJ</th>
+          <th class="w-28">Suivi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each actes as a (a.id)}
+          <tr class="cursor-pointer" onclick={() => navigate('acte', { acteId: a.id })}>
+            <td><p class="font-semibold">{a.numero}</p><p class="text-[11.5px] text-muted">{a.annee}</p></td>
+            <td>
+              <p class="font-medium">{a.objet || '(objet inconnu)'}</p>
+              {#if a.remplace}<p class="text-[12px] text-info">Rectificatif de l'acte n° {a.remplace}</p>{/if}
+              {#if !a.aSonPdf}<p class="text-[12px] text-warning">PDF de l'acte non rangé</p>{/if}
+            </td>
+            <td>
+              <span class="badge badge-neutral" title={emetteurs[a.emetteur]}>{a.emetteur}</span>
+              <span class="badge {a.transmissible ? 'badge-info' : 'badge-neutral'}">{a.transmissible ? 'TR' : 'NTR'}</span>
+            </td>
+            <td>{#if a.seanceNumero}<p>n° {a.seanceNumero}</p><p class="text-[11.5px] text-muted">{dateFr(a.seanceDate)}</p>{/if}</td>
+            <td class="text-[12.5px]">{a.categorie}</td>
+            <td class="text-center">
+              {#if a.pjAttendues > 0 || a.pjPresentes > 0}
+                <span class="badge {a.pjPresentes < a.pjAttendues ? 'badge-warning' : 'badge-success'}" title="Pièces jointes rangées / annoncées dans l'acte">
+                  <Paperclip size={12} />{a.pjPresentes}/{Math.max(a.pjAttendues, 0)}
+                </span>
+              {/if}
+            </td>
+            <td><span class="text-[12.5px]">{statuts[a.statut] ?? a.statut}</span></td>
+          </tr>
+        {:else}
+          <tr><td colspan="7" class="py-8 text-center text-muted">Aucun acte ne correspond aux filtres.</td></tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+{/if}
