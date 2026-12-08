@@ -1,0 +1,13 @@
+{
+  "titre": "Organ'act",
+  "accroche": "Ranger, classer et suivre les actes administratifs d'un établissement scolaire issus de Dém'Act, hors ligne.",
+  "univers": "pro",
+  "categorie": "Outils EPLE",
+  "statut": "en-cours",
+  "debut": "2026-12",
+  "ia": {
+    "outils": ["Claude Code"],
+    "role": "généré",
+    "note": "Conçu et codé par Claude (Claude Code). David a défini le besoin du secrétariat de direction, fourni des documents réels pour les essais, testé et validé chaque étape."
+  }
+}
