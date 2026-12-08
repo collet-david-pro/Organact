@@ -60,7 +60,7 @@ frontend/               interface Svelte
 
 ## Développement
 
-Prérequis : Go 1.25, Node.js 20 ou plus, CLI Wails v2.16 (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0`).
+Prérequis : Go 1.25 et Node.js 20 ou plus. Le Makefile appelle la CLI Wails dans la version du projet (v2.16) via `go run`.
 
 ```sh
 make install-deps   # dépendances Go et npm

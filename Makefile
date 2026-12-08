@@ -1,7 +1,9 @@
 # Makefile d'Organ'act (Go + Wails, cible Windows x64)
 #
-# Prérequis (poste de développement uniquement) : Go, Node.js + npm, CLI Wails v2
-#   go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
+# Prérequis (poste de développement uniquement) : Go, Node.js + npm.
+# La CLI Wails est appelée dans la version du projet via `go run` : une CLI
+# plus ancienne installée sur le poste réécrirait go.mod.
+WAILS ?= go run github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
 
 .PHONY: help install-deps dev build bindings test check lint clean
 
@@ -21,12 +23,12 @@ install-deps:
 	cd frontend && npm install
 
 dev:
-	wails dev
+	$(WAILS) dev
 
 # -webview2 error : si le moteur WebView2 manque, message clair, jamais
 # d'installation proposée (aucun accès réseau).
 build: bindings
-	wails build -skipbindings -trimpath -webview2 error
+	$(WAILS) build -skipbindings -trimpath -webview2 error
 
 # Génère frontend/src/lib/wailsjs via `go run` (voir main_bindings.go).
 bindings:
