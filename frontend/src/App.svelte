@@ -1,6 +1,6 @@
 <script lang="ts">
   // Structure de l'application : menu latéral, barre supérieure et page courante.
-  import { CalendarDays, CircleHelp, DatabaseBackup, DatabaseZap, FilePlus2, Files, FolderKanban, Info, LayoutDashboard, Moon, PenLine, Power, Settings, ShieldCheck, Sun } from '@lucide/svelte'
+  import { CalendarDays, CircleHelp, Sparkles, DatabaseBackup, DatabaseZap, FilePlus2, Files, FolderKanban, Info, LayoutDashboard, Moon, PenLine, Power, Settings, ShieldCheck, Sun } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { Api } from './lib/api'
   import logo from './assets/logo.svg'
@@ -21,6 +21,8 @@
   import Seances from './pages/Seances.svelte'
   import Parametres from './pages/Parametres.svelte'
   import Signatures from './pages/Signatures.svelte'
+  import PremierLancement from './pages/PremierLancement.svelte'
+  import { quitterDecouverte } from './lib/decouverte'
 
   type NavItem = { page: Page; label: string; icon: Component<{ size?: number; class?: string }> }
   const nav: { title: string; items: NavItem[] }[] = [
@@ -67,10 +69,16 @@
   let version = $state('')
   let erreur = $state('')
   let stockage = $state('')
+  let aChoisir = $state(false)
+  let decouverte = $state(false)
+  let installee = $state(false)
   void Api.GetAppInfo().then((info) => {
     version = info.version
     erreur = info.erreur
     stockage = info.stockage
+    aChoisir = info.aChoisir
+    decouverte = info.decouverte
+    installee = info.installee
   })
 
   const isDark = $derived(theme.choice === 'dark' || (theme.choice === 'system' && document.documentElement.classList.contains('dark')))
@@ -121,7 +129,15 @@
 
   <div class="flex min-w-0 flex-1 flex-col">
     <header class="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-6">
-      <div class="flex-1"></div>
+      {#if decouverte}
+        <div class="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
+          <span class="badge badge-warning shrink-0"><Sparkles size={12} />Mode découverte</span>
+          <span class="truncate text-muted">Actes fictifs : essayez librement, vos vrais actes ne sont pas touchés.</span>
+          <button class="btn btn-secondary btn-sm shrink-0" onclick={quitterDecouverte}>Quitter le mode découverte</button>
+        </div>
+      {:else}
+        <div class="flex-1"></div>
+      {/if}
       <button class="btn btn-ghost btn-icon" onclick={() => setTheme(isDark ? 'light' : 'dark')} title={isDark ? 'Passer en mode clair' : 'Passer en mode sombre'} aria-label="Changer de thème">
         {#if isDark}<Sun size={17} />{:else}<Moon size={17} />{/if}
       </button>
@@ -129,7 +145,9 @@
 
     <main class="min-h-0 flex-1 overflow-y-auto">
       <div class="mx-auto max-w-[1400px] px-8 py-7">
-        {#if erreur}
+        {#if aChoisir}
+          <PremierLancement />
+        {:else if erreur}
           <div class="card mx-auto mt-10 max-w-2xl p-6">
             <div class="flex items-start gap-3">
               <DatabaseZap size={22} class="mt-0.5 shrink-0 text-danger" />
@@ -137,6 +155,9 @@
                 <p class="font-semibold">Les données d'Organ'act ne peuvent pas être ouvertes</p>
                 <p>{erreur}</p>
                 <p class="text-muted">Dossier de stockage : <span class="font-mono">{stockage}</span></p>
+                {#if installee}
+                  <button class="btn btn-secondary btn-sm" onclick={() => (aChoisir = true)}>Choisir un autre dossier</button>
+                {/if}
               </div>
             </div>
           </div>

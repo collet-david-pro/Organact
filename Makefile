@@ -5,13 +5,14 @@
 # plus ancienne installée sur le poste réécrirait go.mod.
 WAILS ?= go run github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
 
-.PHONY: help install-deps dev build bindings test check lint clean
+.PHONY: help install-deps dev build installer bindings test check lint clean
 
 help:
 	@echo "Organ'act : commandes disponibles"
 	@echo "  make install-deps  Installer les dépendances Go et npm"
 	@echo "  make dev           Lancer en développement (rechargement à chaud)"
 	@echo "  make build         Compiler l'application (build/bin/)"
+	@echo "  make installer     Exécutable Windows et installateur (makensis requis)"
 	@echo "  make bindings      Régénérer les liaisons JavaScript des services Go"
 	@echo "  make test          Lancer les tests Go"
 	@echo "  make check         Vérifier les types de l'interface (svelte-check)"
@@ -29,6 +30,12 @@ dev:
 # d'installation proposée (aucun accès réseau).
 build: bindings
 	$(WAILS) build -skipbindings -trimpath -webview2 error
+
+# Exécutable Windows et installateur sans droits administrateur
+# (build/windows/installer/project.nsi), depuis n'importe quel système où
+# makensis est installé.
+installer: bindings
+	$(WAILS) build -platform windows/amd64 -nsis -skipbindings -trimpath -webview2 error -o organact.exe
 
 # Génère frontend/src/lib/wailsjs via `go run` (voir main_bindings.go).
 bindings:

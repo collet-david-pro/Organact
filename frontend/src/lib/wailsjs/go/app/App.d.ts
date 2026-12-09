@@ -28,6 +28,8 @@ export function ChoisirDossier():Promise<string>;
 
 export function ChoisirDossierPublic():Promise<string>;
 
+export function ChoisirDossierStockage():Promise<string>;
+
 export function ChoisirFichier(arg1:string):Promise<string>;
 
 export function ChoisirFichiers():Promise<Array<string>>;
@@ -53,6 +55,10 @@ export function DefinirLienPublic(arg1:string,arg2:string):Promise<void>;
 export function DefinirMotDePasse(arg1:string,arg2:string):Promise<void>;
 
 export function DefinirPiecePublique(arg1:number,arg2:number,arg3:boolean):Promise<void>;
+
+export function DefinirStockage(arg1:string):Promise<string>;
+
+export function DemarrerDecouverte():Promise<void>;
 
 export function EnregistrerCopieModifiee(arg1:number,arg2:string,arg3:string):Promise<number>;
 
@@ -142,6 +148,8 @@ export function PublierNotifie(arg1:number,arg2:boolean):Promise<void>;
 
 export function Quit():Promise<void>;
 
+export function QuitterDecouverte():Promise<void>;
+
 export function Reclasser(arg1:Array<number>):Promise<number>;
 
 export function RemplacerPieceJointe(arg1:number,arg2:number,arg3:string):Promise<ged.Resultat>;
@@ -169,6 +177,8 @@ export function Shutdown(arg1:context.Context):Promise<void>;
 export function SignaturesProtegees():Promise<boolean>;
 
 export function Startup(arg1:context.Context):Promise<void>;
+
+export function StockageParDefaut():Promise<string>;
 
 export function SupprimerCategorie(arg1:number,arg2:number):Promise<void>;
 

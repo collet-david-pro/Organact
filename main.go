@@ -34,9 +34,17 @@ func main() {
 		return
 	}
 	baseDir := resolveBaseDir()
+	service := app.New(baseDir)
+	// Données de WebView2 dans le dossier de stockage, et non dans le profil
+	// Windows : rien n'est écrit ailleurs (postes restreints).
+	webview := filepath.Join(baseDir, "organact_donnees", "webview")
+	if config, local, ok := versionInstallee(); ok {
+		service = app.NewInstallee(config)
+		baseDir = app.LireConfiguration(config)
+		webview = filepath.Join(local, "webview")
+	}
 	log.Printf("Organ'act %s, dossier de stockage : %s", app.Version, baseDir)
 
-	service := app.New(baseDir)
 	err := wails.Run(&options.App{
 		Title:     "Organ'act",
 		Width:     1360,
@@ -56,15 +64,37 @@ func main() {
 		// fenêtre existante au premier plan.
 		SingleInstanceLock: &options.SingleInstanceLock{UniqueId: "organact.desktop"},
 		Windows: &windows.Options{
-			Theme: windows.SystemDefault,
-			// Données de WebView2 dans le dossier de stockage, et non dans le
-			// profil Windows : rien n'est écrit ailleurs (postes restreints).
-			WebviewUserDataPath: filepath.Join(baseDir, "organact_donnees", "webview"),
+			Theme:               windows.SystemDefault,
+			WebviewUserDataPath: webview,
 		},
 	})
 	if err != nil {
 		log.Fatalf("Erreur de l'interface : %v", err)
 	}
+}
+
+// MarqueInstallation est le fichier que l'installateur pose à côté de
+// l'exécutable : sa présence distingue la version installée de la version
+// portable.
+const MarqueInstallation = "organact.installe"
+
+// versionInstallee indique si l'exécutable a été installé (et non décompressé
+// d'un ZIP). Elle renvoie alors le fichier de configuration (dans le profil
+// itinérant) et le dossier local des données techniques de WebView2.
+func versionInstallee() (config, local string, ok bool) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", "", false
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(exe), MarqueInstallation)); err != nil {
+		return "", "", false
+	}
+	roaming, err1 := os.UserConfigDir()
+	cache, err2 := os.UserCacheDir()
+	if err1 != nil || err2 != nil {
+		return "", "", false
+	}
+	return filepath.Join(roaming, "Organ'act", "configuration.json"), filepath.Join(cache, "Organ'act"), true
 }
 
 // resolveBaseDir renvoie le dossier de stockage par défaut : celui de

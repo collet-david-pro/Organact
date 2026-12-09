@@ -2,11 +2,19 @@ ORGAN'ACT
 Rangement et suivi des actes administratifs issus de Dém'Act
 ==============================================================
 
+VERSION PORTABLE
+  Ce ZIP contient la version portable : les données sont rangées à côté de
+  organact.exe. Pour une installation classique (menu Démarrer, données dans
+  le dossier de votre choix), préférez organact-installation.exe, disponible
+  sur la même page de téléchargement.
+
 INSTALLATION
   1. Créez un dossier dédié (par exemple C:\Organact\ ou un dossier de
      l'espace de travail du secrétariat) et copiez-y organact.exe.
   2. Double-cliquez sur organact.exe. Rien d'autre à installer, aucun droit
      administrateur nécessaire.
+
+  Pour essayer sans risque : À propos > Mode découverte (actes fictifs).
 
   Au premier lancement, Windows peut afficher « Windows a protégé votre
   ordinateur » : l'exécutable n'est pas signé. Cliquez sur « Informations

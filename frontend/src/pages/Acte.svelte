@@ -1,7 +1,7 @@
 <script lang="ts">
   // Fiche d'un acte : informations lues dans Dém'Act, catégorie, documents
   // rangés, et ajout des pièces jointes (glisser-déposer ou sélection).
-  import { Archive, ArrowDown, ArrowLeft, ArrowUp, Ban, Check, ExternalLink, FileStack, FileText, FileType2, FolderOpen, FolderPlus, Globe, Lightbulb, Link2, Loader2, Megaphone, Paperclip, PenLine, RefreshCw, RotateCcw, StickyNote, Trash2, Upload, X } from '@lucide/svelte'
+  import { Archive, ArrowDown, ArrowLeft, ArrowUp, Ban, Check, ExternalLink, FileStack, FileText, FileType2, FolderOpen, FolderPlus, Globe, History, Lightbulb, Link2, Loader2, Megaphone, Paperclip, PenLine, RefreshCw, RotateCcw, StickyNote, Trash2, Upload, X } from '@lucide/svelte'
   import { onDestroy, onMount } from 'svelte'
   import { Api, badgesStatut, dateFr, emetteurs, modesAffichage, statuts, type Categorie, type Fiche } from '../lib/api'
   import AffichageDialog from '../lib/components/AffichageDialog.svelte'
@@ -256,6 +256,34 @@
     }
     await charger()
   }
+  // Historique : libellé lisible de chaque opération du journal.
+  const actionsJournal: Record<string, string> = {
+    import: 'Import',
+    import_sauvegarde: "Import d'une sauvegarde",
+    piece_jointe: 'Pièce jointe',
+    retrait: 'Retrait',
+    restauration: 'Restauration',
+    categorie: 'Catégorie',
+    statut: 'Suivi',
+    export_demact: "Export Dém'Act",
+    derive: 'Copie modifiée',
+    combine: 'PDF combiné',
+    publication: 'Dossier public',
+    archives: 'Archives',
+    integrite: 'Contrôle du dossier',
+  }
+  let historiqueComplet = $state(false)
+  function detailJournal(action: string, details: string): string {
+    const m = /^statut : (\w+)(?: \((\w+) le ([\d-]+)\))?$/.exec(details)
+    if (action === 'statut' && m) {
+      let t = statuts[m[1]] ?? m[1]
+      if (m[2]) t += ` (${(modesAffichage[m[2]] ?? m[2]).toLowerCase()}, le ${dateFr(m[3])})`
+      return t
+    }
+    return details.charAt(0).toUpperCase() + details.slice(1)
+  }
+  const heureFr = (quand: string) => `${dateFr(quand)} à ${quand.slice(11, 16)}`
+
   async function basculerPublique(d: { id: number }, publique: boolean) {
     try {
       await Api.DefinirPiecePublique(id, d.id, publique)
@@ -365,6 +393,28 @@
         <div class="card p-5">
           <h2 class="section-title mb-2">Délibération</h2>
           <p class="text-[13px] whitespace-pre-line">{a.deliberation}</p>
+        </div>
+      {/if}
+
+      {#if fiche.historique?.length}
+        {@const lignes = historiqueComplet ? fiche.historique : fiche.historique.slice(0, 6)}
+        <div class="card p-5">
+          <h2 class="section-title mb-3 flex items-center gap-2"><History size={15} />Historique</h2>
+          <ol class="space-y-2 text-[13px]">
+            {#each lignes as h, i (i)}
+              <li class="flex gap-3">
+                <span class="w-36 shrink-0 text-muted tabular-nums">{heureFr(h.quand)}</span>
+                <span class="w-32 shrink-0 font-medium">{actionsJournal[h.action] ?? h.action}</span>
+                <span class="min-w-0 flex-1 break-words">{detailJournal(h.action, h.details)}</span>
+              </li>
+            {/each}
+          </ol>
+          {#if fiche.historique.length > 6}
+            <button class="btn btn-ghost btn-sm mt-2 -ml-2" onclick={() => (historiqueComplet = !historiqueComplet)}>
+              {historiqueComplet ? 'Réduire' : `Tout afficher (${fiche.historique.length} opérations)`}
+            </button>
+          {/if}
+          <p class="hint mt-2">Opérations enregistrées par Organ'act sur cet acte et ses documents.</p>
         </div>
       {/if}
     </div>

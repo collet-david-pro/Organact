@@ -46,6 +46,10 @@ export function ChoisirDossierPublic() {
   return window['go']['app']['App']['ChoisirDossierPublic']();
 }
 
+export function ChoisirDossierStockage() {
+  return window['go']['app']['App']['ChoisirDossierStockage']();
+}
+
 export function ChoisirFichier(arg1) {
   return window['go']['app']['App']['ChoisirFichier'](arg1);
 }
@@ -96,6 +100,14 @@ export function DefinirMotDePasse(arg1, arg2) {
 
 export function DefinirPiecePublique(arg1, arg2, arg3) {
   return window['go']['app']['App']['DefinirPiecePublique'](arg1, arg2, arg3);
+}
+
+export function DefinirStockage(arg1) {
+  return window['go']['app']['App']['DefinirStockage'](arg1);
+}
+
+export function DemarrerDecouverte() {
+  return window['go']['app']['App']['DemarrerDecouverte']();
 }
 
 export function EnregistrerCopieModifiee(arg1, arg2, arg3) {
@@ -274,6 +286,10 @@ export function Quit() {
   return window['go']['app']['App']['Quit']();
 }
 
+export function QuitterDecouverte() {
+  return window['go']['app']['App']['QuitterDecouverte']();
+}
+
 export function Reclasser(arg1) {
   return window['go']['app']['App']['Reclasser'](arg1);
 }
@@ -328,6 +344,10 @@ export function SignaturesProtegees() {
 
 export function Startup(arg1) {
   return window['go']['app']['App']['Startup'](arg1);
+}
+
+export function StockageParDefaut() {
+  return window['go']['app']['App']['StockageParDefaut']();
 }
 
 export function SupprimerCategorie(arg1, arg2) {

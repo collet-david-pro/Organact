@@ -42,6 +42,12 @@ logs/
 # --- Compilation (Wails) ---
 build/bin/
 build/darwin/
+# build/windows : seul le script de l'installateur est versionné, le reste est
+# régénéré par wails build (icône, version, outils NSIS).
+build/windows/*
+!build/windows/installer/
+build/windows/installer/*
+!build/windows/installer/project.nsi
 build/release/
 *.exe
 frontend/node_modules/

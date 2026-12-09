@@ -6,7 +6,7 @@
 
 <!-- hub:accroche -->Ranger, classer et suivre les actes administratifs d'un établissement scolaire issus de Dém'Act, hors ligne.<!-- /hub:accroche -->
 
-![Version](https://img.shields.io/badge/version-0.1.0--beta-4f46e5)
+![Version](https://img.shields.io/badge/version-1.0.0-4f46e5)
 ![Windows](https://img.shields.io/badge/Windows-x64-0078d4)
 ![Hors ligne](https://img.shields.io/badge/internet-aucun-0e8a5f)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-667085)
@@ -42,7 +42,9 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 - **Tout se retrouve** : recherche dans le texte de tous les documents et dans les notes, sans limite de résultats ; aperçu sans quitter le logiciel.
 - **Sauvegarde complète en un fichier** : à garder sur une clé USB, à restaurer sur un autre poste, ou pour importer les actes d'un autre établissement.
 - **Publication en ligne, si on le souhaite** : les actes affichés sont copiés dans un dossier public (par exemple partagé avec Nuage en lecture seule), avec une affiche à QR code prête à imprimer.
-- **Hors ligne et sans installation** : un seul fichier `.exe` ; Organ'act lui-même ne se connecte jamais à internet.
+- **Historique de chaque acte** : import, pièces jointes, affichage, signature, publication, avec la date et l'heure.
+- **Mode découverte** : une quinzaine d'actes fictifs pour essayer ou faire une démonstration, sans toucher aux vrais.
+- **Hors ligne, à installer sans droits administrateur ou en version portable** : Organ'act lui-même ne se connecte jamais à internet.
 
 ### En détail
 
@@ -55,11 +57,12 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 | **PDF** | Aperçu intégré, signature, tampon de l'établissement et texte libre (copie « signée » à côté de l'original), PDF combiné d'un acte, d'une séance ou d'un dossier, avec page de garde, sommaire et signets |
 | **Séances** | Actes de chaque séance du CA et de la commission permanente, procès-verbal joint, PDF de la séance entière |
 | **Dossiers** | Regroupement d'actes autour d'un sujet, quelles que soient leur catégorie et leur année |
-| **Suivi** | Statuts importé, affichable, affiché (date et mode : affichage, publication, notification) ou classé sans suite ; notes libres ; durée de conservation de dix ans et versement aux archives |
+| **Suivi** | Statuts importé, affichable, affiché (date et mode : affichage, publication, notification) ou classé sans suite ; notes libres ; historique daté de chaque acte ; durée de conservation de dix ans et versement aux archives |
 | **Registre** | Liste des actes (année, séance, filtres) en PDF et pour Excel |
 | **Publication** | Un dossier public par établissement, hors du dossier d'Organ'act : actes affichés (version signée quand elle existe) et pièces jointes cochées « publique », registre des actes publiés ; rectificatifs pris en compte ; mise à jour automatique ; affiche A4 et image du QR code du lien de partage |
 | **Données** | Base locale sauvegardée à chaque ouverture, sauvegarde complète en ZIP (restauration, import d'un autre établissement), contrôle des fichiers modifiés hors du logiciel, fichier `acte.json` dans chaque dossier |
-| **Confort** | Mode clair ou sombre, accueil avec ce qui reste à faire, glisser-déposer depuis l'Explorateur, aide intégrée |
+| **Confort** | Mode clair ou sombre, accueil avec ce qui reste à faire, glisser-déposer depuis l'Explorateur, aide intégrée, mode découverte sur des actes fictifs |
+| **Installation** | Installateur sans droits administrateur (menu Démarrer, Bureau, dossier des données au choix) ou version portable en ZIP ; rapidité vérifiée sur un volume simulé de dix ans d'actes (2 000 actes, 8 000 fichiers) |
 
 <!-- /hub:fonctionnalites -->
 
@@ -88,6 +91,10 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
     <td align="center"><img src="docs/images/app-publication.png" alt="Paramètres de publication : dossier public synchronisé avec Nuage, lien de partage et création de l'affiche"><br><sub>Publication en ligne</sub></td>
     <td align="center"><img src="docs/images/affiche-qr.png" alt="Affiche A4 produite par Organ'act : titre, QR code et adresse du dossier public" width="70%"><br><sub>Affiche à QR code</sub></td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/images/app-historique.png" alt="Historique daté d'un acte : import, pièces jointes, affichage et signature"><br><sub>Historique d'un acte</sub></td>
+    <td align="center"><img src="docs/images/app-decouverte.png" alt="Mode découverte : bandeau signalant des actes fictifs et bouton pour le quitter"><br><sub>Mode découverte</sub></td>
+  </tr>
 </table>
 
 > **Note :** les captures montrent un établissement et des actes fictifs.
@@ -101,11 +108,12 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 <!-- hub:installation -->
 
 1. Prérequis : un PC sous Windows 10 ou 11 (64 bits). Rien d'autre à installer : l'affichage utilise Microsoft Edge WebView2, fourni avec Windows.
-2. Téléchargez `organact-windows-amd64.zip` depuis la page [Releases du projet](https://github.com/collet-david-pro/Organact/releases).
-3. Créez un dossier dédié (par exemple `C:\Organact`) et décompressez-y l'archive.
-4. Double-cliquez sur `organact.exe`. Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » : l'exécutable n'est pas signé. Choisissez « Informations complémentaires », puis « Exécuter quand même ».
+2. Téléchargez `organact-installation.exe` depuis la page [Releases du projet](https://github.com/collet-david-pro/Organact/releases) et double-cliquez dessus. L'installation ne demande pas de droits administrateur et ajoute un raccourci dans le menu Démarrer et sur le Bureau. Windows peut afficher « Windows a protégé votre ordinateur » : le fichier n'est pas signé. Choisissez « Informations complémentaires », puis « Exécuter quand même ».
+3. Au premier lancement, choisissez le dossier où ranger les actes (par défaut `Documents\Organ'act`), de préférence un dossier sauvegardé. Pour simplement essayer, choisissez plutôt le **mode découverte** : des actes fictifs, effacés en le quittant.
 
-Les données sont créées dans ce dossier : `Actes` pour les documents, `organact_donnees` (masqué) pour la base et ses sauvegardes. Pour sauvegarder ou changer de poste, copiez le dossier entier.
+Les données sont créées dans ce dossier : `Actes` pour les documents, `organact_donnees` (masqué) pour la base et ses sauvegardes. La désinstallation ne les supprime jamais. Pour changer de poste, faites une sauvegarde complète (étape 7) ou copiez le dossier entier.
+
+**Version portable** : `organact-windows-amd64.zip` se décompresse dans un dossier dédié (par exemple `C:\Organact`), qui contiendra aussi les données ; pratique sur un serveur ou une clé. Pour passer de la version portable à la version installée, choisissez au premier lancement le dossier qui contenait `organact.exe` : les actes sont repris tels quels.
 
 <!-- /hub:installation -->
 
@@ -193,7 +201,10 @@ make dev            # lancement avec rechargement à chaud
 make test           # tests Go
 make check          # vérification des types de l'interface
 make build          # compilation locale
+make installer      # exécutable Windows et installateur (NSIS requis : brew install makensis)
 ```
+
+`ORGANACT_VOLUME=1 go test ./internal/ged -run TestVolume -v` simule dix ans d'actes (2 000 actes, 8 000 fichiers) et mesure la durée des opérations courantes.
 
 Les tests n'utilisent que des données fictives. Des tests complémentaires lisent des documents réels placés dans `donnees_test/` : ce dossier n'est jamais publié, et ces tests sont ignorés en son absence.
 
@@ -204,11 +215,11 @@ cd frontend && npm run build && cd ..
 node docs/captures/capture.mjs
 ```
 
-Publication : un tag `v*` lance la compilation Windows et crée la release GitHub.
+Publication : un tag `v*` lance la compilation Windows (exécutable portable et installateur) et crée la release GitHub.
 
 ```sh
-git tag v0.1.0
-git push origin v0.1.0
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
 | Dossier | Rôle |

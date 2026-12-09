@@ -30,7 +30,7 @@ import (
 
 // Version de l'application. La compilation d'une release la remplace par
 // le numéro du tag : -ldflags "-X organact/internal/app.Version=1.2.0".
-var Version = "0.1.0-dev"
+var Version = "1.0.0-dev"
 
 // App est le service unique lié à l'interface.
 type App struct {
@@ -43,6 +43,12 @@ type App struct {
 	conv       conversion.Convertisseur
 	integrite  *ged.RapportIntegrite // dernier contrôle d'intégrité
 	pub        publication           // mise à jour des dossiers publics
+	// Version installée : fichier de configuration qui retient le dossier
+	// des données ("" : version portable).
+	config string
+	// Mode découverte : dossier des actes fictifs ("" : hors découverte) et
+	// dossier des vraies données, rouvert en quittant la découverte.
+	decouverte, baseReelle string
 }
 
 // New crée le service. baseDir est le dossier de stockage.
@@ -55,6 +61,9 @@ func New(baseDir string) *App {
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	go a.publicationEnContinu()
+	if a.baseDir == "" {
+		return // version installée : dossier des données à choisir
+	}
 	if err := a.ouvrir(); err != nil {
 		a.erreur = err.Error()
 		log.Printf("Ouverture de la base impossible : %v", err)
@@ -87,6 +96,9 @@ func (a *App) Shutdown(context.Context) {
 	if a.st != nil {
 		a.st.Close()
 	}
+	if a.decouverte != "" {
+		_ = os.RemoveAll(a.decouverte)
+	}
 }
 
 // AppInfo décrit l'application pour l'écran « À propos » et la barre latérale.
@@ -94,11 +106,23 @@ type AppInfo struct {
 	Version  string `json:"version"`
 	Stockage string `json:"stockage"`
 	Erreur   string `json:"erreur"` // base inaccessible : l'interface l'affiche à la place des pages
+	// Installee : version installée (dossier des données choisi par l'utilisateur).
+	Installee bool `json:"installee"`
+	// AChoisir : version installée dont le dossier des données reste à choisir.
+	AChoisir bool `json:"aChoisir"`
+	// Decouverte : mode découverte (actes fictifs) ; Stockage est alors le
+	// dossier des vraies données.
+	Decouverte bool `json:"decouverte"`
 }
 
 // GetAppInfo renvoie la version, le dossier de stockage et l'éventuelle erreur d'ouverture.
 func (a *App) GetAppInfo() AppInfo {
-	return AppInfo{Version: Version, Stockage: a.baseDir, Erreur: a.erreur}
+	info := AppInfo{Version: Version, Stockage: a.baseDir, Erreur: a.erreur, Installee: a.config != "", Decouverte: a.decouverte != ""}
+	if info.Decouverte {
+		info.Stockage = a.baseReelle
+	}
+	info.AChoisir = info.Installee && info.Stockage == "" && !info.Decouverte
+	return info
 }
 
 var errBase = errors.New("base de données indisponible")

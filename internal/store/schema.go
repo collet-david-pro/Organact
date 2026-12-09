@@ -188,6 +188,9 @@ CREATE TABLE publications (
 -- explicite sur sa fiche.
 ALTER TABLE actes ADD COLUMN publier_notifie INTEGER NOT NULL DEFAULT 0;
 `},
+	{7, "index pour l'historique et les gros volumes", `
+CREATE INDEX journal_acte ON journal(acte_id);
+`},
 }
 
 func (s *Store) migrate() error {

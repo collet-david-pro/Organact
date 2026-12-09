@@ -1,11 +1,12 @@
 <script lang="ts">
   // Accueil : chiffres clés, actes à afficher, derniers actes rangés et
   // répartition par catégorie.
-  import { Archive, ChevronRight, DatabaseBackup, FilePlus2, Files, FolderKanban, Lightbulb, Megaphone, Paperclip, ShieldAlert } from '@lucide/svelte'
+  import { Archive, ChevronRight, DatabaseBackup, FilePlus2, Files, FolderKanban, Lightbulb, Megaphone, Paperclip, ShieldAlert, Sparkles } from '@lucide/svelte'
   import { Api, dateFr, filtreVide, type ActeResume, type TableauDeBord } from '../lib/api'
   import AffichageDialog from '../lib/components/AffichageDialog.svelte'
   import EmptyState from '../lib/components/EmptyState.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
+  import { demarrerDecouverte } from '../lib/decouverte'
   import { navigate, notify } from '../lib/state.svelte'
 
   let t = $state<TableauDeBord | null>(null)
@@ -56,6 +57,7 @@
       text="Déposez les PDF téléchargés depuis Dém'Act : Organ'act reconnaît les actes, les récépissés, les accusés de réception et les bordereaux d'instruction, puis les range par année et par catégorie."
     >
       <button class="btn btn-primary" onclick={() => navigate('ajout')}><FilePlus2 size={16} />Ajouter des actes</button>
+      <button class="btn btn-secondary" onclick={demarrerDecouverte}><Sparkles size={16} />Essayer avec des actes fictifs</button>
     </EmptyState>
   </div>
 {:else if t}

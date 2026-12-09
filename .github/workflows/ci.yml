@@ -49,10 +49,21 @@ jobs:
           npm ci
           npx svelte-check --tsconfig ./tsconfig.json
 
+      # Installateur (wails build -nsis) : NSIS est installé s'il manque.
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+            "C:\Program Files (x86)\NSIS" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          }
+
       - name: Build
-        run: wails build -clean -trimpath -webview2 error -o organact-windows-amd64.exe
+        run: wails build -clean -nsis -trimpath -webview2 error -o organact.exe
 
       - uses: actions/upload-artifact@v4
         with:
           name: organact-windows-amd64
-          path: build/bin/organact-windows-amd64.exe
+          path: |
+            build/bin/organact.exe
+            build/bin/organact-installation.exe

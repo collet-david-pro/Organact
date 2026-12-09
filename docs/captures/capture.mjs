@@ -118,11 +118,11 @@ const fichiers = {
 const srv = serveur(fichiers).listen(4731)
 const mock = fs.readFileSync(path.join(import.meta.dirname, 'mock.js'), 'utf8')
 
-async function ouvrir(theme = 'light') {
+async function ouvrir(theme = 'light', options = '') {
   const page = await navigateur.newPage({ viewport: { width: 1360, height: 860 }, deviceScaleFactor: 1.5 })
   page.on('pageerror', (e) => console.error('Erreur de la page :', e.message))
   await page.addInitScript(mock)
-  await page.goto(`http://localhost:4731/?theme=${theme}`)
+  await page.goto(`http://localhost:4731/?theme=${theme}${options}`)
   await page.waitForTimeout(600)
   return page
 }
@@ -142,6 +142,9 @@ await photo(page, 'app-actes.png')
 
 await page.click('text=Contrat de maintenance des photocopieurs')
 await photo(page, 'app-fiche-acte.png')
+await page.locator('h2:has-text("Historique")').scrollIntoViewIfNeeded()
+await photo(page, 'app-historique.png')
+await page.locator('main').evaluate((m) => m.scrollTo(0, 0))
 
 await page.click('button:has-text("PDF combiné")')
 await photo(page, 'app-pdf-combine.png')
@@ -204,6 +207,11 @@ await page.close()
 page = await ouvrir('dark')
 await menu(page, 'Actes')
 await photo(page, 'app-actes-sombre.png')
+await page.close()
+
+page = await ouvrir('light', '&decouverte')
+await menu(page, 'À propos')
+await photo(page, 'app-decouverte.png')
 await page.close()
 
 // Couverture et aperçu de partage (hub, réseaux) : l'accueil, affiché en

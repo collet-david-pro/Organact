@@ -362,10 +362,11 @@ var integriteMu sync.Mutex
 
 // controleDemarrage lance un contrôle rapide en arrière-plan.
 func (a *App) controleDemarrage() {
-	if a.ged == nil {
+	g := a.ged
+	if g == nil {
 		return
 	}
-	r, err := a.ged.VerifierIntegrite(false)
+	r, err := g.VerifierIntegrite(false)
 	if err != nil {
 		a.aPublier()
 		return

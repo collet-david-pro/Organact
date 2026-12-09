@@ -32,6 +32,14 @@
       "legende": "Publication en ligne"
     },
     {
+      "src": "docs/images/app-historique.png",
+      "legende": "Historique d'un acte"
+    },
+    {
+      "src": "docs/images/app-decouverte.png",
+      "legende": "Mode découverte"
+    },
+    {
       "src": "docs/images/app-actes-sombre.png",
       "legende": "Mode sombre"
     }

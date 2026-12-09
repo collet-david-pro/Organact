@@ -143,6 +143,8 @@ type Fiche struct {
 	Dossiers      []store.Dossier  `json:"dossiers"`
 	// Publication : présence de l'acte dans le dossier public.
 	Publication *ged.PublicationActe `json:"publication"`
+	// Historique : opérations du journal portant sur l'acte, de la plus récente à la plus ancienne.
+	Historique []store.EntreeJournal `json:"historique"`
 }
 
 // DocumentFiche est un document de la fiche, avec ses détails décodés
@@ -198,6 +200,9 @@ func (a *App) FicheActe(id int64) (*Fiche, error) {
 	f.Proposition = ged.Proposer(acte, docs)
 	f.Dossiers, _ = store.DossiersActe(q, id)
 	f.Publication, _ = a.ged.StatutPublication(id)
+	if f.Historique, err = store.JournalActe(q, id); err != nil {
+		return nil, err
+	}
 	return f, nil
 }
 

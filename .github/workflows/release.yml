@@ -31,12 +31,28 @@ jobs:
       - name: Install Wails CLI
         run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
 
+      # Numéro de version : celui du tag (0.1.0-beta.5) pour le logiciel ; sa
+      # partie numérique (0.1.0) pour Windows, qui l'exige dans les propriétés
+      # de l'exécutable et de l'installateur.
       - name: Version
         id: version
         shell: pwsh
         run: |
           $v = "${{ github.ref_name }}".TrimStart('v')
           "VERSION=$v" >> $env:GITHUB_OUTPUT
+          $n = ($v -split '-')[0]
+          $w = Get-Content wails.json -Raw | ConvertFrom-Json
+          $w.info.productVersion = $n
+          $w | ConvertTo-Json -Depth 10 | Set-Content wails.json -Encoding utf8
+
+      # Installateur (wails build -nsis) : NSIS est installé s'il manque.
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+            "C:\Program Files (x86)\NSIS" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          }
 
       # main.go intègre frontend/dist (//go:embed) : un fichier vide permet de
       # compiler avant que l'interface ne soit construite par wails build.
@@ -50,16 +66,20 @@ jobs:
       # -webview2 error : si WebView2 manque sur un poste, message clair, jamais
       # d'installation proposée (aucun accès réseau).
       - name: Build
-        run: wails build -clean -trimpath -webview2 error -ldflags "-X organact/internal/app.Version=${{ steps.version.outputs.VERSION }}" -o organact.exe
+        run: wails build -clean -nsis -trimpath -webview2 error -ldflags "-X organact/internal/app.Version=${{ steps.version.outputs.VERSION }}" -o organact.exe
 
       - name: Package
         shell: pwsh
-        run: Compress-Archive -Path build/bin/organact.exe, LISEZMOI.txt -DestinationPath organact-windows-amd64.zip
+        run: |
+          Compress-Archive -Path build/bin/organact.exe, LISEZMOI.txt -DestinationPath organact-windows-amd64.zip
+          Copy-Item build/bin/organact-installation.exe organact-installation.exe
 
       - uses: actions/upload-artifact@v4
         with:
           name: organact-windows-amd64
-          path: organact-windows-amd64.zip
+          path: |
+            organact-installation.exe
+            organact-windows-amd64.zip
 
   release:
     name: Publication
@@ -76,23 +96,29 @@ jobs:
           cat > release_notes.md << 'EOF2'
           # Organ'act ${{ github.ref_name }}
 
-          ## Fichier disponible
+          ## Fichiers disponibles
 
-          - **organact-windows-amd64.zip** : l'exécutable `organact.exe` et la notice `LISEZMOI.txt`.
+          - **organact-installation.exe** : installation sans droits administrateur, avec raccourcis dans le menu Démarrer et sur le Bureau. Recommandé.
+          - **organact-windows-amd64.zip** : version portable (`organact.exe` et la notice `LISEZMOI.txt`), à décompresser dans un dossier qui contiendra aussi les données.
 
           ## Installation
 
-          1. Créez un dossier dédié et décompressez-y l'archive.
-          2. Double-cliquez sur `organact.exe`. Rien d'autre à installer.
+          Double-cliquez sur `organact-installation.exe`. Au premier lancement, choisissez le dossier
+          où ranger les actes (par défaut `Documents\Organ'act`). Vous utilisiez la version portable ?
+          Choisissez le dossier qui contenait `organact.exe` : vos actes sont repris tels quels.
 
-          Windows peut afficher une alerte car l'exécutable n'est pas signé :
+          Windows peut afficher une alerte car le fichier n'est pas signé :
           « Informations complémentaires », puis « Exécuter quand même ».
 
           ## Mise à jour
 
-          Fermez Organ'act, puis remplacez `organact.exe` dans le même dossier. Les données
-          (`Actes\` et `organact_donnees\`) sont conservées ; la base est sauvegardée
-          automatiquement à l'ouverture.
+          Fermez Organ'act, puis lancez le nouvel installateur (ou remplacez `organact.exe` pour la
+          version portable). Les données sont conservées ; la base est sauvegardée automatiquement
+          à l'ouverture.
+
+          ## Essayer sans risque
+
+          « À propos › Mode découverte » ouvre Organ'act sur des actes fictifs, sans toucher aux vôtres.
           EOF2
 
       - uses: softprops/action-gh-release@v2

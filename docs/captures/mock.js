@@ -80,6 +80,16 @@
       documents: docs.length ? docs : [{ id: 900 + id, acteId: id, role: 'acte', libelle: 'Acte', ordre: 0, nom: `${a.annee}_${a.numero}_${UAI}.pdf`, infos: {} }],
       pjPresentes: a.pjPresentes,
       proposition: a.proposition ? { statut: a.proposition, raison: a.propositionRaison } : null,
+      historique: id === 1
+        ? [
+            { quand: '2026-11-28 09:12:40', action: 'derive', details: 'PJ 1 - Contrat de maintenance - signé.pdf tiré de PJ 1 - Contrat de maintenance.pdf : signature de Camille Martin' },
+            { quand: '2026-11-27 16:05:02', action: 'statut', details: 'statut : affichable' },
+            { quand: '2026-11-26 10:24:11', action: 'import', details: "Bordereau d'instruction importé depuis C:\\Users\\cmartin\\Téléchargements\\BIEN_20262027_18_0999999Z_261126101500.pdf" },
+            { quand: '2026-11-20 14:47:30', action: 'piece_jointe', details: 'pièce jointe ajoutée : Devis.docx' },
+            { quand: '2026-11-20 14:47:29', action: 'piece_jointe', details: 'pièce jointe ajoutée : Contrat de maintenance.pdf' },
+            { quand: '2026-11-18 11:30:05', action: 'import', details: 'acte importé depuis C:\\Users\\cmartin\\Téléchargements\\2026-2027_18_0999999Z.pdf' },
+          ]
+        : [],
       publication: {
         active: true, publie: a.statut === 'affiche', raison: a.statut === 'affiche' ? '' : "l'acte n'est pas encore affiché",
         dossier: `${a.annee}/${a.categorie}/${a.numero.padStart(3, '0')} - ${titres[a.id] || a.objet}`,
@@ -137,7 +147,7 @@
 
   const nb = (nom) => actes.filter((a) => a.categorie === nom).length
   const reponses = {
-    GetAppInfo: { version: '0.1.0', stockage: 'C:\\Organact', erreur: '' },
+    GetAppInfo: { version: '0.1.0', stockage: 'C:\\Organact', erreur: '', installee: false, aChoisir: false, decouverte: new URLSearchParams(location.search).has('decouverte') },
     GetTableauDeBord: {
       total: 142, pjManquantes: 2, aConfirmer: 2, aAfficher: 2, aVerser: 0, anomalies: 0,
       derniereSauvegarde: new Date().toISOString().slice(0, 10), annees: ['2026-2027', '2025-2026', '2024-2025'],

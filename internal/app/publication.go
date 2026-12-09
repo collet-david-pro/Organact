@@ -139,6 +139,9 @@ func (a *App) DefinirDossierPublic(uai, chemin string) (*ged.RapportPublication,
 	if a.ged == nil {
 		return nil, errBase
 	}
+	if a.decouverte != "" && chemin != "" {
+		return nil, errors.New("pas de dossier public en mode découverte : les actes sont fictifs")
+	}
 	a.pub.travail.Lock()
 	defer a.pub.travail.Unlock()
 	r, err := a.ged.DefinirDossierPublic(uai, chemin)

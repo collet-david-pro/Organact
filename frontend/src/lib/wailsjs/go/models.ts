@@ -60,6 +60,9 @@ export namespace app {
 	    version: string;
 	    stockage: string;
 	    erreur: string;
+	    installee: boolean;
+	    aChoisir: boolean;
+	    decouverte: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new AppInfo(source);
@@ -70,6 +73,9 @@ export namespace app {
 	        this.version = source["version"];
 	        this.stockage = source["stockage"];
 	        this.erreur = source["erreur"];
+	        this.installee = source["installee"];
+	        this.aChoisir = source["aChoisir"];
+	        this.decouverte = source["decouverte"];
 	    }
 	}
 	export class CategorieDetail {
@@ -199,6 +205,7 @@ export namespace app {
 	    proposition?: ged.Proposition;
 	    dossiers: store.Dossier[];
 	    publication?: ged.PublicationActe;
+	    historique: store.EntreeJournal[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Fiche(source);
@@ -216,6 +223,7 @@ export namespace app {
 	        this.proposition = this.convertValues(source["proposition"], ged.Proposition);
 	        this.dossiers = this.convertValues(source["dossiers"], store.Dossier);
 	        this.publication = this.convertValues(source["publication"], ged.PublicationActe);
+	        this.historique = this.convertValues(source["historique"], store.EntreeJournal);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -871,6 +879,22 @@ export namespace store {
 	        this.cheminCorbeille = source["cheminCorbeille"];
 	        this.supprimeLe = source["supprimeLe"];
 	        this.acte = source["acte"];
+	    }
+	}
+	export class EntreeJournal {
+	    quand: string;
+	    action: string;
+	    details: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new EntreeJournal(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.quand = source["quand"];
+	        this.action = source["action"];
+	        this.details = source["details"];
 	    }
 	}
 	export class Etablissement {

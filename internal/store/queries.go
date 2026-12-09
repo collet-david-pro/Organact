@@ -621,3 +621,29 @@ func SetParametre(q Q, cle, valeur string) error {
 	_, err := q.ExecContext(bg, "INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur", cle, valeur)
 	return err
 }
+
+// EntreeJournal est une opération inscrite au journal.
+type EntreeJournal struct {
+	Quand   string `json:"quand"`
+	Action  string `json:"action"`
+	Details string `json:"details"`
+}
+
+// JournalActe renvoie les opérations portant sur un acte, de la plus récente
+// à la plus ancienne.
+func JournalActe(q Q, acteID int64) ([]EntreeJournal, error) {
+	rows, err := q.QueryContext(bg, "SELECT quand, action, details FROM journal WHERE acte_id = ? ORDER BY quand DESC, id DESC", acteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []EntreeJournal{}
+	for rows.Next() {
+		var e EntreeJournal
+		if err := rows.Scan(&e.Quand, &e.Action, &e.Details); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
