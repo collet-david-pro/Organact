@@ -1,9 +1,10 @@
 <script lang="ts">
-  // Aide intégrée, consultable hors ligne : prise en main et questions
-  // fréquentes.
-  import { ChevronDown } from '@lucide/svelte'
+  // Aide intégrée, consultable hors ligne : prise en main, publication en
+  // ligne (tutoriel Nuage) et questions fréquentes.
+  import { ChevronDown, Globe, Info, TriangleAlert } from '@lucide/svelte'
+  import { onMount } from 'svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
-  import { navigate, type Page } from '../lib/state.svelte'
+  import { navigate, route, type Page } from '../lib/state.svelte'
 
   const etapes: { titre: string; texte: string; page?: Page; lien?: string }[] = [
     { titre: 'Ajouter les actes', texte: "Téléchargez les actes depuis Dém'Act, puis glissez les PDF (ou le dossier) sur « Ajouter des actes ». Vérifiez la catégorie proposée et cliquez sur « Enregistrer ». Les récépissés, accusés de réception et bordereaux se déposent de la même façon : ils rejoignent leur acte. L'export CSV de Dém'Act met à jour l'état des actes.", page: 'ajout', lien: 'Ajouter des actes' },
@@ -12,7 +13,65 @@
     { titre: 'Produire les PDF', texte: "Sur la fiche d'un acte, « PDF combiné » réunit l'acte et ses pièces. La page « Séances » produit le PDF d'une séance entière, la page « Dossiers » celui d'un dossier thématique, et le bouton « Registre » de la liste des actes le registre en PDF et pour Excel (dossier Exports).", page: 'seances', lien: 'Séances' },
     { titre: "Suivre l'affichage", texte: "Quand un acte apparaît dans les « Actes affichables » de Dém'Act, marquez-le « affichable », puis « affiché » avec la date et le mode. L'accueil rappelle ce qui reste à afficher. Après dix ans, les actes à verser aux archives départementales sont signalés.", page: 'accueil', lien: 'Accueil' },
     { titre: 'Sauvegarder', texte: "Faites régulièrement une sauvegarde complète (page « Sauvegardes ») sur une clé USB ou un serveur. Elle sert aussi à changer de poste, ou à importer les actes d'un autre établissement d'une cité scolaire.", page: 'sauvegardes', lien: 'Sauvegardes' },
+    { titre: 'Publier en ligne (facultatif)', texte: "Organ'act peut copier les actes affichés dans un dossier public, partagé en lecture seule avec Nuage, et produire une affiche à QR code. Voir le tutoriel ci-dessous." },
   ]
+
+  // Tutoriel générique : les menus de Nuage peuvent évoluer d'une version à l'autre.
+  const tuto: { titre: string; texte: string[] }[] = [
+    {
+      titre: 'Créer le dossier dans Nuage',
+      texte: [
+        "Connectez-vous à Nuage depuis le portail apps.education.fr, puis créez un dossier réservé à la publication, par exemple « Actes publics ».",
+        "Notez l'adresse de votre Nuage, visible dans la barre d'adresse du navigateur : https://nuageXX.apps.education.fr, où XX est un numéro (02, 03…).",
+      ],
+    },
+    {
+      titre: 'Installer le client de synchronisation',
+      texte: [
+        "Téléchargez le client de synchronisation Nextcloud (Nuage repose sur Nextcloud), depuis votre espace Nuage ou le site de Nextcloud, et installez-le.",
+        "Au premier lancement, indiquez l'adresse de votre Nuage, connectez-vous, puis choisissez de synchroniser le dossier « Actes publics » avec un dossier de l'ordinateur.",
+      ],
+    },
+    {
+      titre: "Le choisir comme dossier public dans Organ'act",
+      texte: [
+        "Paramètres › Publication › « Choisir le dossier public… », puis sélectionnez le dossier synchronisé sur l'ordinateur (et non le dossier d'Organ'act).",
+        "Organ'act y copie aussitôt les actes affichés, puis le tient à jour. Le client envoie les fichiers dans Nuage : vérifiez qu'ils y apparaissent.",
+      ],
+    },
+    {
+      titre: 'Créer le lien public en lecture seule',
+      texte: [
+        "Dans Nuage, ouvrez le partage du dossier « Actes publics » (icône de partage), puis créez un lien de partage. Laissez-le en lecture seule : ni modification ni dépôt de fichiers.",
+        "N'ajoutez pas de date d'expiration : passé cette date, le QR code de l'affiche ne mènerait plus nulle part. Un mot de passe est inutile pour des actes publics. Copiez le lien.",
+      ],
+    },
+    {
+      titre: "Créer l'affiche",
+      texte: [
+        "Collez le lien dans Paramètres › Publication › « Lien public » et enregistrez. « Créer l'affiche (PDF) » produit une page A4 avec le QR code, prête à imprimer et à afficher.",
+        "« QR code (image) » donne l'image seule, pour le site de l'établissement, l'ENT ou une lettre aux familles. Les deux fichiers sont dans le dossier Exports.",
+      ],
+    },
+    {
+      titre: 'Vérifier',
+      texte: [
+        "Scannez l'affiche avec un téléphone, ou ouvrez le lien dans une fenêtre de navigation privée : le dossier doit s'afficher sans connexion, sans bouton pour modifier ou déposer.",
+      ],
+    },
+  ]
+  const bonASavoir = [
+    "Organ'act ne se connecte jamais à internet : il écrit dans le dossier de l'ordinateur, et c'est le client Nuage qui envoie les fichiers. Les mises à jour partent quand le poste est allumé et le client lancé.",
+    "Chaque acte marqué « affiché » est publié, dans sa version signée quand elle existe. Un acte notifié à l'intéressé n'est publié que si vous cochez « Publier quand même » sur sa fiche. Un acte annulé et remplacé par un rectificatif affiché est retiré.",
+    "Les pièces jointes ne sont publiées que si elles sont cochées « publique » sur la fiche de l'acte.",
+    "Pour arrêter : Paramètres › Publication › « Arrêter », puis supprimez le lien de partage dans Nuage.",
+    "Avec un autre outil (serveur de l'établissement, autre service de stockage) la démarche est la même : un dossier de l'ordinateur, synchronisé et partagé en lecture seule.",
+  ]
+
+  let sectionPublication = $state<HTMLElement>()
+  onMount(() => {
+    if (route.params.section === 'publication') sectionPublication?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
 
   const questions: [string, string][] = [
     ["Où sont rangés mes documents ?", "Dans le dossier « Actes », à côté de l'exécutable : un dossier par année, puis par catégorie, puis un dossier par acte. Les fichiers techniques (base, sauvegardes automatiques, signatures) sont dans le dossier masqué « organact_donnees »."],
@@ -21,7 +80,7 @@
     ["Que devient la signature électronique de Dém'Act ?", "Les PDF téléchargés depuis Dém'Act portent une signature électronique. Organ'act ne les modifie jamais : une copie signée ou un PDF combiné ne la contient plus, mais l'original reste intact dans le dossier de l'acte."],
     ['Windows affiche « Windows a protégé votre ordinateur »', "L'exécutable n'est pas signé par un éditeur. Choisissez « Informations complémentaires », puis « Exécuter quand même »."],
     ['Comment changer de poste ?', "Fermez Organ'act et copiez le dossier entier (exécutable, « Actes » et « organact_donnees ») sur le nouveau poste. Ou faites une sauvegarde complète, puis « Restaurer » sur le nouveau poste."],
-    ['Le logiciel se connecte-t-il à internet ?', "Jamais. Aucune donnée ne quitte le poste."],
+    ['Le logiciel se connecte-t-il à internet ?', "Jamais. Aucune donnée ne quitte le poste, sauf si vous choisissez un dossier public synchronisé avec Nuage : c'est alors le client de synchronisation, et non Organ'act, qui envoie les actes publiés."],
     ['Un message dit que le dossier est ouvert sur un autre poste', "Organ'act ne s'ouvre que sur un poste à la fois. Fermez-le sur l'autre poste. Si celui-ci a été éteint brutalement, supprimez le fichier « verrou » indiqué dans le message."],
   ]
   let ouverte = $state(-1)
@@ -57,5 +116,38 @@
         </li>
       {/each}
     </ul>
+  </div>
+</div>
+
+<div class="card mt-4 scroll-mt-4 p-5" bind:this={sectionPublication}>
+  <h2 class="section-title flex items-center gap-2"><Globe size={16} />Publier les actes en ligne avec Nuage</h2>
+  <p class="mt-1 text-[13px] text-muted">
+    Nuage est le service de stockage en ligne fourni aux personnels de l'Éducation nationale (apps.education.fr). L'idée : un dossier de l'ordinateur, synchronisé
+    avec Nuage et partagé par un lien en lecture seule, reçoit une copie des actes affichés. Une affiche à QR code renvoie vers ce lien.
+  </p>
+  <div class="alert alert-warning mt-3 flex gap-2 text-[12.5px]">
+    <TriangleAlert size={15} class="mt-0.5 shrink-0" />
+    <p>Il faut un poste sur lequel vous pouvez installer un logiciel (le client de synchronisation). Si ce n'est pas le cas, rapprochez-vous de votre direction informatique.</p>
+  </div>
+  <div class="mt-4 grid gap-4 lg:grid-cols-2">
+    <ol class="space-y-4">
+      {#each tuto as e, i}
+        <li class="flex gap-3 text-[13px]">
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft font-semibold text-primary">{i + 1}</span>
+          <div>
+            <p class="font-semibold">{e.titre}</p>
+            {#each e.texte as t}<p class="mt-0.5 text-muted">{t}</p>{/each}
+            {#if i === 2 || i === 4}<button class="mt-1 cursor-pointer text-[12.5px] text-primary hover:underline" onclick={() => navigate('parametres', { onglet: 'publication' })}>Aller à « Paramètres › Publication »</button>{/if}
+          </div>
+        </li>
+      {/each}
+    </ol>
+    <div class="self-start rounded-control bg-surface-2 p-4 text-[13px]">
+      <p class="flex items-center gap-2 font-semibold"><Info size={15} />Bon à savoir</p>
+      <ul class="mt-2 list-disc space-y-1.5 pl-5 text-muted">
+        {#each bonASavoir as b}<li>{b}</li>{/each}
+      </ul>
+      <p class="mt-3 text-[12px] text-muted">Données personnelles : tout ce qui est publié peut être lu par toute personne qui dispose du lien. Ne cochez une pièce jointe « publique » qu'après avoir vérifié qu'elle n'en contient pas, ou après les avoir occultées.</p>
+    </div>
   </div>
 </div>

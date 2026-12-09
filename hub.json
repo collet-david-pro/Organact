@@ -28,6 +28,10 @@
       "legende": "Signature d'un contrat"
     },
     {
+      "src": "docs/images/app-publication.png",
+      "legende": "Publication en ligne"
+    },
+    {
       "src": "docs/images/app-actes-sombre.png",
       "legende": "Mode sombre"
     }

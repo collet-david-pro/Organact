@@ -300,6 +300,16 @@ func (g *GED) RemplacerPieceJointe(acteID, documentID int64, chemin string) Resu
 	r.Chemin = chemin
 	if r.Statut == ResPJ {
 		r.Message = fmt.Sprintf("pièce jointe n° %d remplacée (l'ancienne est dans la corbeille)", ordre)
+		if d.Publique {
+			// La nouvelle pièce reste publique, comme celle qu'elle remplace.
+			if docs, err := store.DocumentsActe(q, acteID); err == nil {
+				for _, x := range docs {
+					if x.Role == store.RolePieceJointe && x.Ordre == ordre {
+						_ = store.DefinirPublique(q, x.ID, true)
+					}
+				}
+			}
+		}
 	}
 	_ = g.EcrireManifeste(acteID)
 	return r

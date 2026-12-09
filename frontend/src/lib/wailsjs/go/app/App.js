@@ -42,6 +42,10 @@ export function ChoisirDossier() {
   return window['go']['app']['App']['ChoisirDossier']();
 }
 
+export function ChoisirDossierPublic() {
+  return window['go']['app']['App']['ChoisirDossierPublic']();
+}
+
 export function ChoisirFichier(arg1) {
   return window['go']['app']['App']['ChoisirFichier'](arg1);
 }
@@ -66,12 +70,32 @@ export function ConvertirDocument(arg1) {
   return window['go']['app']['App']['ConvertirDocument'](arg1);
 }
 
+export function CreerAffiche(arg1) {
+  return window['go']['app']['App']['CreerAffiche'](arg1);
+}
+
 export function CreerDossier(arg1, arg2) {
   return window['go']['app']['App']['CreerDossier'](arg1, arg2);
 }
 
+export function CreerQRCode(arg1) {
+  return window['go']['app']['App']['CreerQRCode'](arg1);
+}
+
+export function DefinirDossierPublic(arg1, arg2) {
+  return window['go']['app']['App']['DefinirDossierPublic'](arg1, arg2);
+}
+
+export function DefinirLienPublic(arg1, arg2) {
+  return window['go']['app']['App']['DefinirLienPublic'](arg1, arg2);
+}
+
 export function DefinirMotDePasse(arg1, arg2) {
   return window['go']['app']['App']['DefinirMotDePasse'](arg1, arg2);
+}
+
+export function DefinirPiecePublique(arg1, arg2, arg3) {
+  return window['go']['app']['App']['DefinirPiecePublique'](arg1, arg2, arg3);
 }
 
 export function EnregistrerCopieModifiee(arg1, arg2, arg3) {
@@ -116,6 +140,10 @@ export function GetIntegrite() {
 
 export function GetMoteurConversion() {
   return window['go']['app']['App']['GetMoteurConversion']();
+}
+
+export function GetPublications() {
+  return window['go']['app']['App']['GetPublications']();
 }
 
 export function GetReglesClassement() {
@@ -206,6 +234,10 @@ export function OuvrirDossierExports() {
   return window['go']['app']['App']['OuvrirDossierExports']();
 }
 
+export function OuvrirDossierPublic(arg1) {
+  return window['go']['app']['App']['OuvrirDossierPublic'](arg1);
+}
+
 export function OuvrirDossierSauvegardes() {
   return window['go']['app']['App']['OuvrirDossierSauvegardes']();
 }
@@ -228,6 +260,14 @@ export function PDFSeance(arg1) {
 
 export function PropositionsReclassement() {
   return window['go']['app']['App']['PropositionsReclassement']();
+}
+
+export function PublierMaintenant(arg1) {
+  return window['go']['app']['App']['PublierMaintenant'](arg1);
+}
+
+export function PublierNotifie(arg1, arg2) {
+  return window['go']['app']['App']['PublierNotifie'](arg1, arg2);
 }
 
 export function Quit() {

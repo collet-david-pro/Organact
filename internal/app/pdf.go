@@ -8,6 +8,7 @@ import (
 // EnregistrerCopieModifiee range la copie signée ou annotée d'un document,
 // produite par l'éditeur de l'interface (contenu PDF encodé en base64).
 func (a *App) EnregistrerCopieModifiee(sourceID int64, contenuBase64, description string) (int64, error) {
+	defer a.aPublier()
 	if a.ged == nil {
 		return 0, errBase
 	}
@@ -33,6 +34,7 @@ func (a *App) GetMoteurConversion() string { return a.conv.Moteur() }
 
 // ConvertirDocument convertit un document Word rangé en PDF.
 func (a *App) ConvertirDocument(id int64) (int64, error) {
+	defer a.aPublier()
 	if a.ged == nil {
 		return 0, errBase
 	}

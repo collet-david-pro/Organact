@@ -26,6 +26,8 @@ export function ChoisirDestinationSauvegarde():Promise<string>;
 
 export function ChoisirDossier():Promise<string>;
 
+export function ChoisirDossierPublic():Promise<string>;
+
 export function ChoisirFichier(arg1:string):Promise<string>;
 
 export function ChoisirFichiers():Promise<Array<string>>;
@@ -38,9 +40,19 @@ export function CombinerActe(arg1:number,arg2:Array<number>,arg3:boolean):Promis
 
 export function ConvertirDocument(arg1:number):Promise<number>;
 
+export function CreerAffiche(arg1:string):Promise<string>;
+
 export function CreerDossier(arg1:string,arg2:string):Promise<number>;
 
+export function CreerQRCode(arg1:string):Promise<string>;
+
+export function DefinirDossierPublic(arg1:string,arg2:string):Promise<ged.RapportPublication>;
+
+export function DefinirLienPublic(arg1:string,arg2:string):Promise<void>;
+
 export function DefinirMotDePasse(arg1:string,arg2:string):Promise<void>;
+
+export function DefinirPiecePublique(arg1:number,arg2:number,arg3:boolean):Promise<void>;
 
 export function EnregistrerCopieModifiee(arg1:number,arg2:string,arg3:string):Promise<number>;
 
@@ -63,6 +75,8 @@ export function GetEtablissements():Promise<Array<store.Etablissement>>;
 export function GetIntegrite():Promise<ged.RapportIntegrite>;
 
 export function GetMoteurConversion():Promise<string>;
+
+export function GetPublications():Promise<Array<app.EtatPublication>>;
 
 export function GetReglesClassement():Promise<classement.Config>;
 
@@ -108,6 +122,8 @@ export function OuvrirDossierActe(arg1:number):Promise<void>;
 
 export function OuvrirDossierExports():Promise<void>;
 
+export function OuvrirDossierPublic(arg1:string):Promise<void>;
+
 export function OuvrirDossierSauvegardes():Promise<void>;
 
 export function OuvrirDossierStockage():Promise<void>;
@@ -119,6 +135,10 @@ export function PDFDossier(arg1:number):Promise<string>;
 export function PDFSeance(arg1:number):Promise<string>;
 
 export function PropositionsReclassement():Promise<Array<ged.Reclassement>>;
+
+export function PublierMaintenant(arg1:string):Promise<ged.RapportPublication>;
+
+export function PublierNotifie(arg1:number,arg2:boolean):Promise<void>;
 
 export function Quit():Promise<void>;
 

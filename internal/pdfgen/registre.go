@@ -21,6 +21,19 @@ type Tableau struct {
 // Registre écrit le tableau en PDF : en-tête répété à chaque page, lignes
 // sur plusieurs lignes si besoin, pagination en pied de page.
 func Registre(t Tableau, dest string) error {
+	data, err := RegistrePDF(t)
+	if err != nil {
+		return err
+	}
+	tmp := dest + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, dest)
+}
+
+// RegistrePDF renvoie le PDF du registre.
+func RegistrePDF(t Tableau) ([]byte, error) {
 	pdf := gofpdf.New("L", "mm", "A4", "")
 	tr := pdf.UnicodeTranslatorFromDescriptor("")
 	pdf.SetMargins(15, 15, 15)
@@ -97,13 +110,9 @@ func Registre(t Tableau, dest string) error {
 
 	var buf bytes.Buffer
 	if err := pdf.Output(&buf); err != nil {
-		return err
+		return nil, err
 	}
-	tmp := dest + ".tmp"
-	if err := os.WriteFile(tmp, buf.Bytes(), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, dest)
+	return buf.Bytes(), nil
 }
 
 func sum(v []float64) float64 {

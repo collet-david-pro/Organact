@@ -13,6 +13,7 @@ import (
 
 // Importer range les fichiers choisis dans l'écran d'ajout en masse.
 func (a *App) Importer(demandes []ged.Demande) ([]ged.Resultat, error) {
+	defer a.aPublier()
 	if a.ged == nil {
 		return nil, errBase
 	}
@@ -113,6 +114,7 @@ func (a *App) GetTableauDeBord() (*TableauDeBord, error) {
 
 // ChangerStatut applique un statut de suivi à des actes.
 func (a *App) ChangerStatut(c ged.ChangeStatut) error {
+	defer a.aPublier()
 	if a.ged == nil {
 		return errBase
 	}
@@ -121,6 +123,7 @@ func (a *App) ChangerStatut(c ged.ChangeStatut) error {
 
 // ImporterExportCSV lit un export CSV de Dém'Act.
 func (a *App) ImporterExportCSV(chemin string) (*ged.RapportExport, error) {
+	defer a.aPublier()
 	if a.ged == nil {
 		return nil, errBase
 	}
@@ -138,6 +141,8 @@ type Fiche struct {
 	PJPresentes   int              `json:"pjPresentes"`
 	Proposition   *ged.Proposition `json:"proposition"`
 	Dossiers      []store.Dossier  `json:"dossiers"`
+	// Publication : présence de l'acte dans le dossier public.
+	Publication *ged.PublicationActe `json:"publication"`
 }
 
 // DocumentFiche est un document de la fiche, avec ses détails décodés
@@ -192,6 +197,7 @@ func (a *App) FicheActe(id int64) (*Fiche, error) {
 	}
 	f.Proposition = ged.Proposer(acte, docs)
 	f.Dossiers, _ = store.DossiersActe(q, id)
+	f.Publication, _ = a.ged.StatutPublication(id)
 	return f, nil
 }
 
@@ -202,6 +208,7 @@ func (a *App) ChoisirPiecesJointes() ([]string, error) {
 
 // AjouterPiecesJointes range des fichiers comme pièces jointes d'un acte.
 func (a *App) AjouterPiecesJointes(acteID int64, chemins []string) ([]ged.Resultat, error) {
+	defer a.aPublier()
 	if a.ged == nil {
 		return nil, errBase
 	}
@@ -210,6 +217,7 @@ func (a *App) AjouterPiecesJointes(acteID int64, chemins []string) ([]ged.Result
 
 // ChangerCategorie change la catégorie d'un acte (son dossier est déplacé).
 func (a *App) ChangerCategorie(acteID int64, categorie string) error {
+	defer a.aPublier()
 	if a.ged == nil {
 		return errBase
 	}

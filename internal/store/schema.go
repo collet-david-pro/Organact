@@ -163,6 +163,31 @@ CREATE TABLE dossier_actes (
 ALTER TABLE actes ADD COLUMN verse_le TEXT NOT NULL DEFAULT '';
 ALTER TABLE signataires ADD COLUMN type TEXT NOT NULL DEFAULT 'signature';
 `},
+	{5, "dossier public de chaque établissement", `
+-- Dossier public : copie des actes affichés et des pièces jointes cochées
+-- « publique », hors du dossier de stockage (dossier synchronisé avec Nuage,
+-- par exemple). Lien public : adresse de partage, pour l'affiche à QR code.
+ALTER TABLE etablissements ADD COLUMN dossier_public TEXT NOT NULL DEFAULT '';
+ALTER TABLE etablissements ADD COLUMN lien_public TEXT NOT NULL DEFAULT '';
+ALTER TABLE documents ADD COLUMN publique INTEGER NOT NULL DEFAULT 0;
+
+-- Fichiers placés par Organ'act dans le dossier public : seuls ceux-là sont
+-- mis à jour ou retirés, jamais les fichiers déposés par quelqu'un d'autre.
+CREATE TABLE publications (
+	uai       TEXT NOT NULL,
+	chemin    TEXT NOT NULL, -- relatif au dossier public, avec « / »
+	source    TEXT NOT NULL, -- empreinte de ce qui a été publié
+	sha256    TEXT NOT NULL, -- empreinte du fichier écrit
+	taille    INTEGER NOT NULL,
+	publie_le TEXT NOT NULL,
+	PRIMARY KEY (uai, chemin)
+);
+`},
+	{6, "publication d'un acte notifié à l'intéressé", `
+-- Un acte notifié à l'intéressé n'est jamais publié, sauf choix contraire
+-- explicite sur sa fiche.
+ALTER TABLE actes ADD COLUMN publier_notifie INTEGER NOT NULL DEFAULT 0;
+`},
 }
 
 func (s *Store) migrate() error {

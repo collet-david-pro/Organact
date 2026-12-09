@@ -196,6 +196,9 @@ await page.click('.segmented button:has-text("Règles de classement")')
 await page.fill('input[placeholder="Objet de l\'acte"]', 'Passation de conventions, de contrats et de marchés')
 await page.fill('textarea[placeholder^="Texte de la délibération"]', 'Contrat de maintenance des photocopieurs pour quatre ans.')
 await photo(page, 'app-parametres.png')
+
+await page.click('.segmented button:has-text("Publication")')
+await photo(page, 'app-publication.png')
 await page.close()
 
 page = await ouvrir('dark')

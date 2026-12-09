@@ -19,7 +19,11 @@ import (
 // le montrent ; l'utilisateur confirme.
 
 // Modes d'affichage d'un acte.
-var modesAffichage = map[string]bool{"affichage": true, "publication": true, "notification": true}
+// ModeNotification : acte notifié à l'intéressé (décision individuelle), qui
+// n'est pas publié dans le dossier public sauf choix explicite.
+const ModeNotification = "notification"
+
+var modesAffichage = map[string]bool{"affichage": true, "publication": true, ModeNotification: true}
 
 // Proposition est un statut suggéré, avec sa raison.
 type Proposition struct {
@@ -135,6 +139,11 @@ func (g *GED) ChangerStatut(c ChangeStatut) error {
 			}
 			a.Statut = c.Statut
 			a.AfficheLe, a.AfficheMode = "", ""
+			// Le choix de publier un acte notifié ne vaut que tant qu'il
+			// reste affiché par notification.
+			if c.Statut != store.StatutAffiche || c.Mode != ModeNotification {
+				a.PublierNotifie = false
+			}
 			detail := "statut : " + c.Statut
 			if c.Statut == store.StatutAffiche {
 				a.AfficheLe, a.AfficheMode = c.Date, c.Mode

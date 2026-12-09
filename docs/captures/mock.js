@@ -9,6 +9,8 @@
   } catch (e) {}
 
   const UAI = '0999999Z'
+  const DOSSIER_PUBLIC = 'C:\\Users\\cmartin\\Nuage\\Actes publics'
+  const LIEN_PUBLIC = 'https://nuage03.apps.education.fr/index.php/s/Xr7tQp2LmZ9cKb4'
   const categories = [
     'Budget et Finances', 'Contrats et Marchés', 'Conventions', 'Voyages scolaires', 'Dons', 'Délégations de signature',
     'Personnel et RH', 'Protocoles et Projets', 'Règlements et Chartes', 'Vie du CA', 'Documents annexes', 'À ranger',
@@ -44,7 +46,7 @@
 
   const documents = [
     { id: 101, acteId: 1, role: 'acte', libelle: 'Acte', ordre: 0, nom: '2026-2027_18_0999999Z.pdf', infos: {} },
-    { id: 102, acteId: 1, role: 'piece_jointe', libelle: 'Contrat de maintenance', ordre: 1, nom: 'PJ 1 - Contrat de maintenance.pdf', infos: {} },
+    { id: 102, acteId: 1, role: 'piece_jointe', libelle: 'Contrat de maintenance', ordre: 1, nom: 'PJ 1 - Contrat de maintenance.pdf', infos: {}, publique: true },
     { id: 103, acteId: 1, role: 'piece_jointe', libelle: 'Devis', ordre: 2, nom: 'PJ 2 - Devis.docx', infos: {} },
     { id: 104, acteId: 1, role: 'derive', libelle: 'Devis (PDF)', ordre: 2, nom: 'PJ 2 - Devis.pdf', infos: { source: 103 } },
     { id: 105, acteId: 1, role: 'recepisse', libelle: 'Récépissé de transmission', ordre: 0, nom: 'RT_2026-2027_18_0999999Z.pdf', infos: {} },
@@ -64,7 +66,7 @@
       acte: {
         id: a.id, uai: UAI, annee: a.annee, numero: a.numero, emetteur: a.emetteur, transmissible: a.transmissible, objet: a.objet,
         seanceId: a.seanceNumero, remplace: a.remplace, pjAttendues: a.pjAttendues, statut: a.statut, afficheLe: a.afficheLe,
-        afficheMode: a.afficheLe ? 'affichage' : '', etatDemact: a.statut === 'affichable' ? 'Validé' : '', verseLe: '',
+        afficheMode: a.afficheLe ? 'affichage' : '', publierNotifie: false, etatDemact: a.statut === 'affichable' ? 'Validé' : '', verseLe: '',
         notes: id === 1 ? 'Copie signée envoyée au prestataire le 15/11 ; original à classer au service intendance.' : '',
         deliberation: id === 1
           ? "Sur proposition du chef d'établissement, le conseil d'administration autorise la passation du contrat suivant :\n" + titres[1] + ', pour une durée de 4 ans à compter du 1er janvier 2027.'
@@ -78,6 +80,10 @@
       documents: docs.length ? docs : [{ id: 900 + id, acteId: id, role: 'acte', libelle: 'Acte', ordre: 0, nom: `${a.annee}_${a.numero}_${UAI}.pdf`, infos: {} }],
       pjPresentes: a.pjPresentes,
       proposition: a.proposition ? { statut: a.proposition, raison: a.propositionRaison } : null,
+      publication: {
+        active: true, publie: a.statut === 'affiche', raison: a.statut === 'affiche' ? '' : "l'acte n'est pas encore affiché",
+        dossier: `${a.annee}/${a.categorie}/${a.numero.padStart(3, '0')} - ${titres[a.id] || a.objet}`,
+      },
     }
   }
 
@@ -164,7 +170,14 @@
     GetCategoriesDetail: categories.map((c) => ({ ...c, nbActes: nb(c.nom) * 7 + (c.nom === 'À ranger' ? 0 : 2), protegee: c.nom === 'À ranger' })),
     GetReglesClassement: regles,
     TesterClassement: { categorie: 'Contrats et Marchés', raison: 'mot « maintenance » dans la délibération' },
-    GetEtablissements: [{ uai: UAI, nom: 'COLLÈGE DES TILLEULS', academie: "ACADÉMIE D'EXEMPLE", adresse: '' }],
+    GetEtablissements: [{ uai: UAI, nom: 'COLLÈGE DES TILLEULS', academie: "ACADÉMIE D'EXEMPLE", adresse: '', dossierPublic: DOSSIER_PUBLIC, lienPublic: LIEN_PUBLIC }],
+    GetPublications: [
+      {
+        etablissement: { uai: UAI, nom: 'COLLÈGE DES TILLEULS', academie: "ACADÉMIE D'EXEMPLE", adresse: '', dossierPublic: DOSSIER_PUBLIC, lienPublic: LIEN_PUBLIC },
+        fichiers: 58, erreur: '',
+        rapport: { uai: UAI, dossier: DOSSIER_PUBLIC, date: '2027-01-14 08:31', actes: 41, fichiers: 58, ajoutes: 2, misAJour: 1, retires: 0, problemes: [] },
+      },
+    ],
     ListeSauvegardes: [
       { nom: 'organact-20270114-083012.db', date: '2027-01-14 08:30', taille: 2457600 },
       { nom: 'organact-20270113-081544.db', date: '2027-01-13 08:15', taille: 2441216 },

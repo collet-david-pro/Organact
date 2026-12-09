@@ -1,7 +1,7 @@
 <script lang="ts">
   // Fiche d'un acte : informations lues dans Dém'Act, catégorie, documents
   // rangés, et ajout des pièces jointes (glisser-déposer ou sélection).
-  import { Archive, ArrowDown, ArrowLeft, ArrowUp, Ban, Check, ExternalLink, FileStack, FileText, FileType2, FolderOpen, FolderPlus, Lightbulb, Link2, Loader2, Megaphone, Paperclip, PenLine, RefreshCw, RotateCcw, StickyNote, Trash2, Upload, X } from '@lucide/svelte'
+  import { Archive, ArrowDown, ArrowLeft, ArrowUp, Ban, Check, ExternalLink, FileStack, FileText, FileType2, FolderOpen, FolderPlus, Globe, Lightbulb, Link2, Loader2, Megaphone, Paperclip, PenLine, RefreshCw, RotateCcw, StickyNote, Trash2, Upload, X } from '@lucide/svelte'
   import { onDestroy, onMount } from 'svelte'
   import { Api, badgesStatut, dateFr, emetteurs, modesAffichage, statuts, type Categorie, type Fiche } from '../lib/api'
   import AffichageDialog from '../lib/components/AffichageDialog.svelte'
@@ -243,6 +243,28 @@
   const vote = $derived(fiche?.details?.vote as Record<string, number> | undefined)
   const champs = $derived(Object.entries((fiche?.details?.champs as Record<string, string> | undefined) ?? {}))
   const bordereaux = $derived(fiche?.documents.filter((d) => d.role === 'bordereau') ?? [])
+
+  // Dossier public : l'acte affiché y est copié, avec les pièces cochées.
+  const piecesJointes = $derived(fiche?.documents.filter((d) => d.role === 'piece_jointe') ?? [])
+  const signe = $derived((fiche?.documents ?? []).some((d) => d.role === 'derive' && fiche!.documents.some((x) => x.role === 'acte' && x.id === Number(d.infos?.source))))
+  async function publierNotifie(publier: boolean) {
+    try {
+      await Api.PublierNotifie(id, publier)
+      notify(publier ? 'Acte notifié publié dans le dossier public' : 'Acte notifié retiré du dossier public')
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+    await charger()
+  }
+  async function basculerPublique(d: { id: number }, publique: boolean) {
+    try {
+      await Api.DefinirPiecePublique(id, d.id, publique)
+      notify(publique ? 'Pièce jointe publique' : 'Pièce jointe retirée du dossier public')
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+    await charger()
+  }
 </script>
 
 <svelte:window ondragenter={() => (survol = true)} ondragleave={(e) => { if (!e.relatedTarget) survol = false }} />
@@ -296,6 +318,7 @@
                   <button class="flex cursor-pointer items-center gap-2 text-left hover:text-primary" title="Aperçu" onclick={() => ouvrirApercu(d.id, d.nom)}>
                     <FileText size={15} class="shrink-0" /><span class="truncate">{d.libelle !== roles[d.role] && d.role !== 'acte' ? d.libelle : d.nom}</span>
                     {#if d.lie}<span class="badge badge-info shrink-0" title="Document rangé avec un autre acte, rattaché sans copie"><Link2 size={11} />partagée</span>{/if}
+                    {#if d.publique}<span class="badge badge-success shrink-0" title="Copiée dans le dossier public quand l'acte est affiché"><Globe size={11} />publique</span>{/if}
                   </button>
                   {#if d.infos?.decision}<p class="mt-0.5 pl-6 text-[12px]">Décision : <span class="font-medium">{d.infos.decision}</span></p>{/if}
                 </td>
@@ -391,6 +414,46 @@
           </div>
         {/if}
       </div>
+
+      {#if fiche.publication}
+        {@const pub = fiche.publication}
+        <div class="card space-y-2.5 p-5 text-[13px]">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="section-title flex items-center gap-2"><Globe size={15} />Dossier public</h2>
+            {#if !pub.active}<span class="badge badge-neutral">Non configuré</span>{:else if pub.publie}<span class="badge badge-success">Publié</span>{:else}<span class="badge badge-neutral">Non publié</span>{/if}
+          </div>
+          {#if !pub.active}
+            <p class="text-muted">Aucun dossier public n'est choisi pour cet établissement. <button class="cursor-pointer text-primary hover:underline" onclick={() => navigate('parametres', { onglet: 'publication' })}>Paramètres › Publication</button></p>
+          {:else if pub.publie}
+            <p class="text-muted">L'acte{signe ? ', dans sa version signée,' : ''} figure dans le dossier public : <span class="break-all">{pub.dossier}</span>.</p>
+          {:else}
+            <p class="text-muted">{pub.raison[0].toUpperCase() + pub.raison.slice(1)}.{a.statut !== 'affiche' && a.statut !== 'sans_suite' ? ' Il sera publié une fois marqué « affiché ».' : ''}</p>
+          {/if}
+          {#if a.statut === 'affiche' && a.afficheMode === 'notification'}
+            <label class="flex cursor-pointer items-start gap-2 rounded-control border border-line p-2.5">
+              <input type="checkbox" class="mt-0.5" checked={a.publierNotifie} onchange={(ev) => publierNotifie(ev.currentTarget.checked)} />
+              <span>
+                <span class="font-medium">Publier quand même cet acte notifié</span>
+                <span class="block text-[12px] text-muted">Une décision notifiée à l'intéressé n'est jamais publiée sans ce choix. Vérifiez qu'elle peut être rendue publique (données personnelles).</span>
+              </span>
+            </label>
+          {/if}
+          {#if piecesJointes.length}
+            <div class="border-t border-line pt-2.5">
+              <p class="label">Pièces jointes publiques</p>
+              <div class="mt-1 space-y-1.5">
+                {#each piecesJointes as d (d.id)}
+                  <label class="flex cursor-pointer items-start gap-2" title={d.lie ? 'Pièce partagée : le choix vaut pour tous les actes qui la partagent' : ''}>
+                    <input type="checkbox" class="mt-0.5" checked={d.publique} onchange={(ev) => basculerPublique(d, ev.currentTarget.checked)} />
+                    <span>PJ {d.ordre} · {d.libelle || d.nom}{#if d.lie}<span class="text-muted"> (partagée)</span>{/if}</span>
+                  </label>
+                {/each}
+              </div>
+              <p class="hint mt-2">Ne cochez que des pièces sans données personnelles. La version signée est publiée quand elle existe.</p>
+            </div>
+          {/if}
+        </div>
+      {/if}
 
       <div class="card space-y-2 p-5 text-[13px]">
         <h2 class="section-title flex items-center gap-2"><StickyNote size={15} />Notes</h2>

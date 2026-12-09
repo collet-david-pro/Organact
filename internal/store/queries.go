@@ -73,6 +73,11 @@ type Etablissement struct {
 	Nom      string `json:"nom"`
 	Academie string `json:"academie"`
 	Adresse  string `json:"adresse"`
+	// DossierPublic : dossier (chemin absolu) qui reçoit une copie des actes
+	// affichés ; vide : pas de publication.
+	DossierPublic string `json:"dossierPublic"`
+	// LienPublic : adresse du partage en lecture seule de ce dossier (Nuage…).
+	LienPublic string `json:"lienPublic"`
 }
 
 // UpsertEtablissement ajoute l'établissement s'il est inconnu, et complète
@@ -88,7 +93,7 @@ func UpsertEtablissement(q Q, e Etablissement) error {
 }
 
 func Etablissements(q Q) ([]Etablissement, error) {
-	rows, err := q.QueryContext(bg, "SELECT uai, nom, academie, adresse FROM etablissements ORDER BY nom, uai")
+	rows, err := q.QueryContext(bg, "SELECT uai, nom, academie, adresse, dossier_public, lien_public FROM etablissements ORDER BY nom, uai")
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +101,7 @@ func Etablissements(q Q) ([]Etablissement, error) {
 	var out []Etablissement
 	for rows.Next() {
 		var e Etablissement
-		if err := rows.Scan(&e.UAI, &e.Nom, &e.Academie, &e.Adresse); err != nil {
+		if err := rows.Scan(&e.UAI, &e.Nom, &e.Academie, &e.Adresse, &e.DossierPublic, &e.LienPublic); err != nil {
 			return nil, err
 		}
 		out = append(out, e)
@@ -229,19 +234,22 @@ type Acte struct {
 	Dossier       string `json:"dossier"`    // relatif au dossier de stockage
 	EtatDemact    string `json:"etatDemact"` // « Validé »… lu dans l'export CSV
 	VerseLe       string `json:"verseLe"`    // versement aux archives départementales
-	CreeLe        string `json:"creeLe"`
-	ModifieLe     string `json:"modifieLe"`
+	// PublierNotifie : acte notifié à l'intéressé, publié quand même dans le
+	// dossier public (choix explicite sur la fiche).
+	PublierNotifie bool   `json:"publierNotifie"`
+	CreeLe         string `json:"creeLe"`
+	ModifieLe      string `json:"modifieLe"`
 }
 
 const acteCols = `id, uai, annee, numero, emetteur, transmissible, objet, COALESCE(seance_id, 0), remplace,
 	pj_attendues, deliberation, details, COALESCE(categorie_id, 0), statut, affiche_le, affiche_mode, notes,
-	dossier, etat_demact, verse_le, cree_le, modifie_le`
+	dossier, etat_demact, verse_le, publier_notifie, cree_le, modifie_le`
 
 func scanActe(sc interface{ Scan(...any) error }) (*Acte, error) {
 	a := &Acte{}
 	err := sc.Scan(&a.ID, &a.UAI, &a.Annee, &a.Numero, &a.Emetteur, &a.Transmissible, &a.Objet, &a.SeanceID,
 		&a.Remplace, &a.PJAttendues, &a.Deliberation, &a.Details, &a.CategorieID, &a.Statut, &a.AfficheLe,
-		&a.AfficheMode, &a.Notes, &a.Dossier, &a.EtatDemact, &a.VerseLe, &a.CreeLe, &a.ModifieLe)
+		&a.AfficheMode, &a.Notes, &a.Dossier, &a.EtatDemact, &a.VerseLe, &a.PublierNotifie, &a.CreeLe, &a.ModifieLe)
 	return a, err
 }
 
@@ -273,11 +281,11 @@ func InsertActe(q Q, a *Acte) error {
 		a.Details = "{}"
 	}
 	res, err := q.ExecContext(bg, `INSERT INTO actes (uai, annee, numero, emetteur, transmissible, objet, seance_id, remplace,
-		pj_attendues, deliberation, details, categorie_id, statut, affiche_le, affiche_mode, notes, dossier, etat_demact, verse_le, cree_le, modifie_le)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		pj_attendues, deliberation, details, categorie_id, statut, affiche_le, affiche_mode, notes, dossier, etat_demact, verse_le, publier_notifie, cree_le, modifie_le)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		a.UAI, a.Annee, a.Numero, a.Emetteur, a.Transmissible, a.Objet, nullID(a.SeanceID), a.Remplace,
 		a.PJAttendues, a.Deliberation, a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode,
-		a.Notes, a.Dossier, a.EtatDemact, a.VerseLe, a.CreeLe, a.ModifieLe)
+		a.Notes, a.Dossier, a.EtatDemact, a.VerseLe, a.PublierNotifie, a.CreeLe, a.ModifieLe)
 	if err != nil {
 		return err
 	}
@@ -290,9 +298,10 @@ func UpdateActe(q Q, a *Acte) error {
 	a.ModifieLe = now()
 	_, err := q.ExecContext(bg, `UPDATE actes SET emetteur = ?, transmissible = ?, objet = ?, seance_id = ?, remplace = ?,
 		pj_attendues = ?, deliberation = ?, details = ?, categorie_id = ?, statut = ?, affiche_le = ?, affiche_mode = ?,
-		notes = ?, dossier = ?, etat_demact = ?, verse_le = ?, modifie_le = ? WHERE id = ?`,
+		notes = ?, dossier = ?, etat_demact = ?, verse_le = ?, publier_notifie = ?, modifie_le = ? WHERE id = ?`,
 		a.Emetteur, a.Transmissible, a.Objet, nullID(a.SeanceID), a.Remplace, a.PJAttendues, a.Deliberation,
-		a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode, a.Notes, a.Dossier, a.EtatDemact, a.VerseLe, a.ModifieLe, a.ID)
+		a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode, a.Notes, a.Dossier, a.EtatDemact, a.VerseLe,
+		a.PublierNotifie, a.ModifieLe, a.ID)
 	return err
 }
 
@@ -481,12 +490,14 @@ type Document struct {
 	FichierModifieLe string `json:"fichierModifieLe"`
 	Details          string `json:"details"`
 	ImporteLe        string `json:"importeLe"`
+	// Publique : pièce jointe à copier dans le dossier public avec son acte.
+	Publique bool `json:"publique"`
 	// Lie : document d'un autre acte, rattaché à celui-ci sans copie.
 	Lie bool `json:"lie"`
 }
 
 const documentCols = `id, COALESCE(acte_id, 0), COALESCE(seance_id, 0), ref, role, libelle, ordre, chemin, nom_origine,
-	sha256, taille, fichier_modifie_le, details, importe_le`
+	sha256, taille, fichier_modifie_le, details, importe_le, publique`
 
 func scanDocuments(rows *sql.Rows, err error) ([]Document, error) {
 	if err != nil {
@@ -497,7 +508,7 @@ func scanDocuments(rows *sql.Rows, err error) ([]Document, error) {
 	for rows.Next() {
 		var d Document
 		if err := rows.Scan(&d.ID, &d.ActeID, &d.SeanceID, &d.Ref, &d.Role, &d.Libelle, &d.Ordre, &d.Chemin,
-			&d.NomOrigine, &d.SHA256, &d.Taille, &d.FichierModifieLe, &d.Details, &d.ImporteLe); err != nil {
+			&d.NomOrigine, &d.SHA256, &d.Taille, &d.FichierModifieLe, &d.Details, &d.ImporteLe, &d.Publique); err != nil {
 			return nil, err
 		}
 		out = append(out, d)
@@ -512,9 +523,9 @@ func InsertDocument(q Q, d *Document, texte string) error {
 		d.Details = "{}"
 	}
 	res, err := q.ExecContext(bg, `INSERT INTO documents (acte_id, seance_id, ref, role, libelle, ordre, chemin, nom_origine,
-		sha256, taille, fichier_modifie_le, details, importe_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		sha256, taille, fichier_modifie_le, details, importe_le, publique) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		nullID(d.ActeID), nullID(d.SeanceID), d.Ref, d.Role, d.Libelle, d.Ordre, d.Chemin, d.NomOrigine,
-		d.SHA256, d.Taille, d.FichierModifieLe, d.Details, d.ImporteLe)
+		d.SHA256, d.Taille, d.FichierModifieLe, d.Details, d.ImporteLe, d.Publique)
 	if err != nil {
 		return err
 	}
@@ -540,7 +551,7 @@ func DocumentsActe(q Q, acteID int64) ([]Document, error) {
 		SELECT `+documentCols+`, 0 AS lie FROM documents WHERE acte_id = ?
 		UNION ALL
 		SELECT d.id, COALESCE(d.acte_id, 0), COALESCE(d.seance_id, 0), d.ref, d.role, d.libelle, l.ordre, d.chemin, d.nom_origine,
-			d.sha256, d.taille, d.fichier_modifie_le, d.details, d.importe_le, 1
+			d.sha256, d.taille, d.fichier_modifie_le, d.details, d.importe_le, d.publique, 1
 		FROM document_liens l JOIN documents d ON d.id = l.document_id WHERE l.acte_id = ?
 	) ORDER BY CASE role WHEN 'acte' THEN 0 WHEN 'piece_jointe' THEN 1 WHEN 'derive' THEN 2 ELSE 3 END, ordre, id`, acteID, acteID)
 	if err != nil {
@@ -551,7 +562,7 @@ func DocumentsActe(q Q, acteID int64) ([]Document, error) {
 	for rows.Next() {
 		var d Document
 		if err := rows.Scan(&d.ID, &d.ActeID, &d.SeanceID, &d.Ref, &d.Role, &d.Libelle, &d.Ordre, &d.Chemin,
-			&d.NomOrigine, &d.SHA256, &d.Taille, &d.FichierModifieLe, &d.Details, &d.ImporteLe, &d.Lie); err != nil {
+			&d.NomOrigine, &d.SHA256, &d.Taille, &d.FichierModifieLe, &d.Details, &d.ImporteLe, &d.Publique, &d.Lie); err != nil {
 			return nil, err
 		}
 		out = append(out, d)

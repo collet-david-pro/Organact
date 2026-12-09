@@ -8,6 +8,7 @@ require (
 	github.com/go-ole/go-ole v1.3.0
 	github.com/pdfcpu/pdfcpu v0.16.4
 	github.com/phpdave11/gofpdf v1.4.2
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/wailsapp/wails/v2 v2.16.0
 	golang.org/x/text v0.44.0
 	modernc.org/sqlite v1.64.0

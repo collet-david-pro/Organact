@@ -1,15 +1,17 @@
 <script lang="ts">
   // Paramètres : catégories (les dossiers suivent), règles de classement,
-  // établissements, dossier de stockage et sauvegardes de la base.
-  import { ArrowDown, ArrowUp, Building2, DatabaseBackup, FlaskConical, FolderOpen, Loader2, Plus, RotateCcw, Save, Shuffle, Tags, Trash2, Wand2 } from '@lucide/svelte'
-  import { Api } from '../lib/api'
+  // établissements, dossier public, dossier de stockage et sauvegardes de la base.
+  import { ArrowDown, ArrowUp, BookOpen, Building2, DatabaseBackup, FlaskConical, FolderOpen, Globe, Loader2, Plus, Printer, QrCode, RefreshCw, RotateCcw, Save, Shuffle, Tags, Trash2, TriangleAlert, Wand2, X } from '@lucide/svelte'
+  import { onMount } from 'svelte'
+  import { Api, dateFr } from '../lib/api'
   import Modal from '../lib/components/Modal.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
-  import { notify } from '../lib/state.svelte'
+  import { confirm, navigate, notify, route } from '../lib/state.svelte'
   import { app, classement, ged, store } from '../lib/wailsjs/go/models'
+  import { EventsOn } from '../lib/wailsjs/runtime/runtime'
 
-  type Onglet = 'categories' | 'regles' | 'etablissements' | 'general'
-  let onglet = $state<Onglet>('categories')
+  type Onglet = 'categories' | 'regles' | 'etablissements' | 'publication' | 'general'
+  let onglet = $state<Onglet>((route.params.onglet as Onglet) ?? 'categories')
 
   // ------------------------------------------------------------------ Catégories
   let categories = $state<app.CategorieDetail[]>([])
@@ -142,7 +144,7 @@
 
   // ------------------------------------------------------------------ Établissements
   let etablissements = $state<store.Etablissement[]>([])
-  let nouvelEtab = $state({ uai: '', nom: '', academie: '', adresse: '' })
+  let nouvelEtab = $state({ uai: '', nom: '', academie: '', adresse: '', dossierPublic: '', lienPublic: '' })
 
   async function chargerEtablissements() {
     try {
@@ -156,12 +158,77 @@
     try {
       await Api.ModifierEtablissement(e)
       notify('Établissement enregistré')
-      if (nouveau) nouvelEtab = { uai: '', nom: '', academie: '', adresse: '' }
+      if (nouveau) nouvelEtab = { uai: '', nom: '', academie: '', adresse: '', dossierPublic: '', lienPublic: '' }
       await chargerEtablissements()
     } catch (err) {
       notify(String(err), 'error')
     }
   }
+
+  // ------------------------------------------------------------------ Publication
+  // Dossier public de chaque établissement : copie des actes affichés, tenue à
+  // jour en arrière-plan ; lien de partage pour l'affiche à QR code.
+  let publications = $state<app.EtatPublication[]>([])
+  let liens = $state<Record<string, string>>({})
+  let pubEnCours = $state('')
+  let choixDossier = $state<{ uai: string; nom: string; chemin: string } | null>(null)
+  let choixOuvert = $state(false)
+
+  async function chargerPublications() {
+    try {
+      publications = await Api.GetPublications()
+      for (const p of publications) if (liens[p.etablissement.uai] === undefined) liens[p.etablissement.uai] = p.etablissement.lienPublic
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+  }
+
+  onMount(() => EventsOn('publication', () => onglet === 'publication' && void chargerPublications()))
+
+  const bilan = (r: ged.RapportPublication) => {
+    const changes = [r.ajoutes && `${r.ajoutes} ajouté(s)`, r.misAJour && `${r.misAJour} mis à jour`, r.retires && `${r.retires} retiré(s)`].filter(Boolean)
+    return `Dossier public : ${r.actes} acte(s) publié(s)` + (changes.length ? ` (${changes.join(', ')})` : ', déjà à jour')
+  }
+
+  async function travailPublic(uai: string, f: () => Promise<unknown>) {
+    pubEnCours = uai
+    try {
+      await f()
+    } catch (e) {
+      notify(String(e), 'error')
+    } finally {
+      pubEnCours = ''
+      await chargerPublications()
+    }
+  }
+
+  async function choisirDossierPublic(e: store.Etablissement) {
+    const chemin = await Api.ChoisirDossierPublic()
+    if (!chemin) return
+    choixDossier = { uai: e.uai, nom: e.nom || e.uai, chemin }
+    choixOuvert = true
+  }
+
+  function confirmerDossierPublic() {
+    const c = choixDossier!
+    choixOuvert = false
+    void travailPublic(c.uai, async () => notify(bilan(await Api.DefinirDossierPublic(c.uai, c.chemin))))
+  }
+
+  async function arreterPublication(e: store.Etablissement) {
+    const ok = await confirm({
+      title: 'Arrêter la publication ?',
+      message: `Organ'act ne mettra plus à jour le dossier public de ${e.nom || e.uai}. Les fichiers déjà publiés restent en place : supprimez-les ou arrêtez le partage dans Nuage si besoin.`,
+      confirmLabel: 'Arrêter',
+      danger: true,
+    })
+    if (ok) void travailPublic(e.uai, async () => { await Api.DefinirDossierPublic(e.uai, ''); notify('Publication arrêtée') })
+  }
+
+  const publierMaintenant = (uai: string) => travailPublic(uai, async () => notify(bilan(await Api.PublierMaintenant(uai))))
+  const enregistrerLien = (uai: string) => travailPublic(uai, async () => { await Api.DefinirLienPublic(uai, liens[uai] ?? ''); notify('Lien public enregistré') })
+  const creerAffiche = (uai: string) => travailPublic(uai, async () => notify(`${await Api.CreerAffiche(uai)} enregistrée dans le dossier Exports`))
+  const creerQRCode = (uai: string) => travailPublic(uai, async () => notify(`${await Api.CreerQRCode(uai)} enregistré dans le dossier Exports`))
 
   // ------------------------------------------------------------------ Général
   let info = $state<app.AppInfo | null>(null)
@@ -180,6 +247,7 @@
     if (onglet === 'categories') void chargerCategories()
     if (onglet === 'regles') void Promise.all([chargerCategories(), chargerRegles()])
     if (onglet === 'etablissements') void chargerEtablissements()
+    if (onglet === 'publication') void chargerPublications()
     if (onglet === 'general') void chargerGeneral()
   })
 </script>
@@ -190,6 +258,7 @@
   <button aria-pressed={onglet === 'categories'} onclick={() => (onglet = 'categories')}>Catégories</button>
   <button aria-pressed={onglet === 'regles'} onclick={() => (onglet = 'regles')}>Règles de classement</button>
   <button aria-pressed={onglet === 'etablissements'} onclick={() => (onglet = 'etablissements')}>Établissements</button>
+  <button aria-pressed={onglet === 'publication'} onclick={() => (onglet = 'publication')}>Publication</button>
   <button aria-pressed={onglet === 'general'} onclick={() => (onglet = 'general')}>Général</button>
 </div>
 
@@ -337,6 +406,79 @@
       </tbody>
     </table>
   </div>
+{:else if onglet === 'publication'}
+  <div class="space-y-4">
+    <div class="card p-5 text-[13px]">
+      <h2 class="section-title flex items-center gap-2"><Globe size={16} />Dossier public</h2>
+      <p class="mt-1 text-muted">
+        Organ'act peut copier les actes dans un dossier public, par exemple un dossier synchronisé avec Nuage et partagé en lecture seule. Il garde ses propres
+        documents ; le dossier public n'en est qu'un reflet, tenu à jour automatiquement.
+      </p>
+      <ul class="mt-2 list-disc space-y-0.5 pl-5 text-muted">
+        <li>Sont publiés : les actes <span class="font-medium text-ink">affichés</span> (ceux notifiés à l'intéressé seulement si on le demande sur leur fiche), dans leur version signée quand elle existe, et un registre des actes publiés.</li>
+        <li>Les pièces jointes ne sont publiées que si elles sont cochées « publique » sur la fiche de l'acte.</li>
+        <li>Un acte annulé et remplacé par un rectificatif affiché est retiré. Aucun fichier technique n'est copié, et les fichiers déposés par quelqu'un d'autre ne sont jamais touchés.</li>
+      </ul>
+      <button class="btn btn-secondary btn-sm mt-3" onclick={() => navigate('aide', { section: 'publication' })}><BookOpen size={14} />Tutoriel : partager le dossier avec Nuage et créer l'affiche</button>
+    </div>
+
+    {#each publications as p (p.etablissement.uai)}
+      {@const e = p.etablissement}
+      {@const occupe = pubEnCours === e.uai}
+      <div class="card">
+        <div class="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
+          <h2 class="section-title flex items-center gap-2"><Building2 size={16} />{e.nom || e.uai} <span class="font-mono text-[12px] font-normal text-muted">{e.uai}</span></h2>
+          {#if e.dossierPublic}<span class="badge badge-success">Publication active</span>{:else}<span class="badge badge-neutral">Pas de dossier public</span>{/if}
+        </div>
+        <div class="grid gap-5 p-5 text-[13px] lg:grid-cols-2">
+          <div class="space-y-3">
+            <p class="label">Dossier public</p>
+            {#if e.dossierPublic}
+              <p class="font-mono text-[12px] break-all">{e.dossierPublic}</p>
+              {#if p.erreur}
+                <div class="alert alert-danger flex gap-2 text-[12.5px]"><TriangleAlert size={15} class="mt-0.5 shrink-0" /><span>{p.erreur}</span></div>
+              {:else if p.rapport}
+                <p>{p.rapport.actes} acte(s) publié(s), {p.rapport.fichiers} fichier(s) · mis à jour le {dateFr(p.rapport.date.slice(0, 10))} à {p.rapport.date.slice(11)}</p>
+              {:else}
+                <p class="text-muted">{p.fichiers} fichier(s) publié(s) · mise à jour en attente…</p>
+              {/if}
+              {#if p.rapport?.problemes?.length}
+                <div class="alert alert-warning text-[12.5px]">
+                  <p class="font-medium">{p.rapport.problemes.length} fichier(s) laissé(s) de côté :</p>
+                  <ul class="mt-1 list-disc space-y-0.5 pl-5">{#each p.rapport.problemes as pb}<li class="break-all">{pb}</li>{/each}</ul>
+                </div>
+              {/if}
+              <div class="flex flex-wrap gap-2">
+                <button class="btn btn-primary btn-sm" disabled={occupe} onclick={() => publierMaintenant(e.uai)}>
+                  {#if occupe}<Loader2 size={14} class="animate-spin" />{:else}<RefreshCw size={14} />{/if}Mettre à jour maintenant
+                </button>
+                <button class="btn btn-secondary btn-sm" onclick={() => Api.OuvrirDossierPublic(e.uai).catch((err) => notify(String(err), 'error'))}><FolderOpen size={14} />Ouvrir</button>
+                <button class="btn btn-ghost btn-sm" disabled={occupe} onclick={() => choisirDossierPublic(e)}>Changer…</button>
+                <button class="btn btn-danger-ghost btn-sm" disabled={occupe} onclick={() => arreterPublication(e)}><X size={14} />Arrêter</button>
+              </div>
+            {:else}
+              <p class="text-muted">Choisissez un dossier vide, réservé à la publication : de préférence un dossier synchronisé avec Nuage.</p>
+              <button class="btn btn-primary btn-sm" disabled={occupe} onclick={() => choisirDossierPublic(e)}><FolderOpen size={14} />Choisir le dossier public…</button>
+            {/if}
+          </div>
+          <div class="space-y-3">
+            <p class="label">Lien public et affiche</p>
+            <div class="flex gap-2">
+              <input class="input h-8 font-mono text-[12px]" placeholder="https://nuageXX.apps.education.fr/index.php/s/…" bind:value={liens[e.uai]} onkeydown={(ev) => ev.key === 'Enter' && enregistrerLien(e.uai)} />
+              <button class="btn btn-secondary btn-sm" disabled={occupe || (liens[e.uai] ?? '') === e.lienPublic} onclick={() => enregistrerLien(e.uai)}><Save size={14} />Enregistrer</button>
+            </div>
+            <p class="hint">Collez le lien de partage en lecture seule créé dans Nuage. Organ'act en tire une affiche A4 avec QR code, et l'image du QR code (dossier Exports).</p>
+            <div class="flex flex-wrap gap-2">
+              <button class="btn btn-secondary btn-sm" disabled={occupe || !e.lienPublic} onclick={() => creerAffiche(e.uai)}><Printer size={14} />Créer l'affiche (PDF)</button>
+              <button class="btn btn-secondary btn-sm" disabled={occupe || !e.lienPublic} onclick={() => creerQRCode(e.uai)}><QrCode size={14} />QR code (image)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    {:else}
+      <div class="card p-5 text-[13px] text-muted">Aucun établissement pour l'instant : il apparaît au premier import d'actes.</div>
+    {/each}
+  </div>
 {:else}
   <div class="grid gap-4 lg:grid-cols-2">
     <div class="card space-y-3 p-5 text-[13px]">
@@ -416,5 +558,23 @@
         {#if reclassementEnCours}<Loader2 size={16} class="animate-spin" />{:else}<Shuffle size={16} />{/if}Reclasser {propositions.filter((p) => p.coche).length} acte(s)
       </button>
     {/if}
+  {/snippet}
+</Modal>
+
+<Modal bind:open={choixOuvert} title="Publier dans ce dossier ?" subtitle={choixDossier?.chemin} size="md">
+  <div class="space-y-3 text-[13px]">
+    <div class="alert alert-warning flex gap-2 text-[12.5px]">
+      <TriangleAlert size={15} class="mt-0.5 shrink-0" />
+      <div>
+        <p class="font-medium">Tout ce qui est copié dans ce dossier pourra être lu par toute personne qui dispose du lien de partage.</p>
+        <p class="mt-1">Avant de cocher une pièce jointe « publique », vérifiez qu'elle ne contient pas de données personnelles (noms d'élèves, de familles ou d'agents, coordonnées, informations de santé ou financières…), ou occultez-les.</p>
+      </div>
+    </div>
+    <p>Les actes affichés de <span class="font-medium">{choixDossier?.nom}</span> y seront copiés maintenant, puis tenus à jour automatiquement.</p>
+    <p class="text-muted">Choisissez un dossier réservé à la publication. Organ'act ne modifie pas les fichiers qui s'y trouvent déjà.</p>
+  </div>
+  {#snippet footer()}
+    <button class="btn btn-secondary" onclick={() => (choixOuvert = false)}>Annuler</button>
+    <button class="btn btn-primary" onclick={confirmerDossierPublic}><Globe size={16} />Publier dans ce dossier</button>
   {/snippet}
 </Modal>

@@ -41,7 +41,8 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 - **Suivi de l'affichage et de la conservation** : importé, affichable, affiché ; actes à verser aux archives après dix ans.
 - **Tout se retrouve** : recherche dans le texte de tous les documents et dans les notes, sans limite de résultats ; aperçu sans quitter le logiciel.
 - **Sauvegarde complète en un fichier** : à garder sur une clé USB, à restaurer sur un autre poste, ou pour importer les actes d'un autre établissement.
-- **Hors ligne et sans installation** : un seul fichier `.exe` ; aucune donnée ne quitte le poste.
+- **Publication en ligne, si on le souhaite** : les actes affichés sont copiés dans un dossier public (par exemple partagé avec Nuage en lecture seule), avec une affiche à QR code prête à imprimer.
+- **Hors ligne et sans installation** : un seul fichier `.exe` ; Organ'act lui-même ne se connecte jamais à internet.
 
 ### En détail
 
@@ -56,6 +57,7 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 | **Dossiers** | Regroupement d'actes autour d'un sujet, quelles que soient leur catégorie et leur année |
 | **Suivi** | Statuts importé, affichable, affiché (date et mode : affichage, publication, notification) ou classé sans suite ; notes libres ; durée de conservation de dix ans et versement aux archives |
 | **Registre** | Liste des actes (année, séance, filtres) en PDF et pour Excel |
+| **Publication** | Un dossier public par établissement, hors du dossier d'Organ'act : actes affichés (version signée quand elle existe) et pièces jointes cochées « publique », registre des actes publiés ; rectificatifs pris en compte ; mise à jour automatique ; affiche A4 et image du QR code du lien de partage |
 | **Données** | Base locale sauvegardée à chaque ouverture, sauvegarde complète en ZIP (restauration, import d'un autre établissement), contrôle des fichiers modifiés hors du logiciel, fichier `acte.json` dans chaque dossier |
 | **Confort** | Mode clair ou sombre, accueil avec ce qui reste à faire, glisser-déposer depuis l'Explorateur, aide intégrée |
 
@@ -82,13 +84,17 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
     <td align="center"><img src="docs/images/app-parametres.png" alt="Règles de classement par mots-clés, avec essai en direct"><br><sub>Règles de classement</sub></td>
     <td align="center"><img src="docs/images/app-actes-sombre.png" alt="Liste des actes affichée en mode sombre"><br><sub>Mode sombre</sub></td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/images/app-publication.png" alt="Paramètres de publication : dossier public synchronisé avec Nuage, lien de partage et création de l'affiche"><br><sub>Publication en ligne</sub></td>
+    <td align="center"><img src="docs/images/affiche-qr.png" alt="Affiche A4 produite par Organ'act : titre, QR code et adresse du dossier public" width="70%"><br><sub>Affiche à QR code</sub></td>
+  </tr>
 </table>
 
 > **Note :** les captures montrent un établissement et des actes fictifs.
 
 ---
 
-## 🚀 Prise en main en 7 étapes
+## 🚀 Prise en main en 8 étapes
 
 ### 1. Installer
 
@@ -127,11 +133,32 @@ Quand un acte apparaît dans les « Actes affichables » de Dém'Act, marquez-le
 
 La page **Sauvegardes** crée une archive complète (base, documents, signatures) à garder sur une clé USB ou un serveur. La même archive sert à changer de poste (**Restaurer**) ou à ajouter les actes d'un autre établissement d'une cité scolaire (**Importer**). L'accueil rappelle de sauvegarder quand la dernière sauvegarde date de plus d'un mois.
 
+### 8. Publier les actes en ligne avec Nuage (facultatif)
+
+Organ'act peut tenir à jour un **dossier public** : une copie des actes affichés, que l'on partage en lecture seule. Organ'act garde ses propres documents ; le dossier public n'en est qu'un reflet, sans fichier technique. Nuage, le service de stockage en ligne fourni aux personnels de l'Éducation nationale (apps.education.fr), s'y prête bien. Ce tutoriel est générique : les menus de Nuage peuvent varier d'une version à l'autre.
+
+> **Prérequis :** un poste sur lequel vous pouvez installer un logiciel (le client de synchronisation). Si ce n'est pas le cas, rapprochez-vous de votre direction informatique.
+
+1. **Créer le dossier dans Nuage.** Connectez-vous à Nuage depuis le portail apps.education.fr et créez un dossier réservé à la publication, par exemple « Actes publics ». Notez l'adresse de votre Nuage dans la barre d'adresse du navigateur : `https://nuageXX.apps.education.fr`, où `XX` est un numéro.
+2. **Installer le client de synchronisation.** Nuage repose sur Nextcloud : installez le client de synchronisation Nextcloud (proposé dans votre espace Nuage ou sur le site de Nextcloud). Au premier lancement, indiquez l'adresse de votre Nuage, connectez-vous, puis synchronisez le dossier « Actes publics » avec un dossier de l'ordinateur.
+3. **Le choisir dans Organ'act.** **Paramètres › Publication › Choisir le dossier public…**, puis sélectionnez le dossier synchronisé. Organ'act y copie aussitôt les actes affichés et le tient à jour ; le client les envoie dans Nuage.
+4. **Créer le lien public en lecture seule.** Dans Nuage, ouvrez le partage du dossier, créez un lien de partage et laissez-le en lecture seule (ni modification ni dépôt). N'ajoutez pas de date d'expiration : passé cette date, le QR code de l'affiche ne mènerait plus nulle part. Copiez le lien.
+5. **Créer l'affiche.** Collez le lien dans **Paramètres › Publication › Lien public** et enregistrez. **Créer l'affiche (PDF)** produit une page A4 avec le QR code, prête à imprimer ; **QR code (image)** donne l'image seule, pour le site de l'établissement ou l'ENT. Les deux fichiers sont dans le dossier `Exports`.
+6. **Vérifier.** Scannez l'affiche avec un téléphone, ou ouvrez le lien dans une fenêtre de navigation privée : le dossier doit s'afficher sans connexion et sans possibilité de modifier.
+
+Ce qui est publié :
+
+- chaque acte marqué **affiché**, dans sa version signée quand elle existe ; un acte notifié à l'intéressé ne l'est que si l'on coche **Publier quand même** sur sa fiche ;
+- les pièces jointes cochées **publique** sur la fiche de l'acte, et elles seules ;
+- un **registre des actes publiés** à la racine du dossier.
+
+Un acte annulé et remplacé par un rectificatif affiché est retiré. Organ'act ne touche qu'aux fichiers qu'il a lui-même placés dans le dossier public. Avant de cocher une pièce jointe, vérifiez qu'elle ne contient pas de données personnelles : tout ce qui est publié peut être lu par quiconque dispose du lien.
+
 ---
 
 ## 🔒 Confidentialité
 
-Organ'act ne se connecte jamais à internet et n'envoie aucune donnée. Les documents restent dans le dossier choisi, sur le poste. Les fichiers d'origine ne sont jamais modifiés : le logiciel en range une copie. Si un fichier est modifié, déplacé ou supprimé dans l'Explorateur, la page **Contrôle du dossier** le signale et propose une réparation.
+Organ'act ne se connecte jamais à internet et n'envoie aucune donnée. La publication en ligne, facultative, passe par le client de synchronisation de Nuage, qui envoie le seul contenu du dossier public. Les documents restent dans le dossier choisi, sur le poste. Les fichiers d'origine ne sont jamais modifiés : le logiciel en range une copie. Si un fichier est modifié, déplacé ou supprimé dans l'Explorateur, la page **Contrôle du dossier** le signale et propose une réparation.
 
 ## 🛠️ Stack technique
 
@@ -143,6 +170,7 @@ Organ'act ne se connecte jamais à internet et n'envoie aucune donnée. Les docu
 - **SQLite** (modernc.org/sqlite) : la base locale, avec recherche plein texte.
 - **PDF.js et pdf-lib** : affichage et signature des PDF.
 - **pdfcpu et gofpdf** : PDF combinés et pages de garde.
+- **go-qrcode** : QR code de l'affiche du dossier public.
 
 <!-- /hub:stack -->
 

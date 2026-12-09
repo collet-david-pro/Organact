@@ -32,6 +32,8 @@ type ManifesteActe struct {
 	AfficheLe   string `json:"afficheLe,omitempty"`
 	AfficheMode string `json:"afficheMode,omitempty"`
 	Notes       string `json:"notes,omitempty"`
+	// PublierNotifie : acte notifié publié quand même dans le dossier public.
+	PublierNotifie bool `json:"publierNotifie,omitempty"`
 }
 
 type ManifesteDocument struct {
@@ -41,6 +43,7 @@ type ManifesteDocument struct {
 	Ordre      int    `json:"ordre"`
 	SHA256     string `json:"sha256"`
 	NomOrigine string `json:"nomOrigine"`
+	Publique   bool   `json:"publique,omitempty"` // pièce jointe copiée dans le dossier public
 }
 
 // EcrireManifeste (ré)écrit le acte.json d'un acte. Écriture atomique : un
@@ -67,12 +70,13 @@ func (g *GED) EcrireManifeste(acteID int64) error {
 	m := Manifeste{
 		Version: 1,
 		Acte: ManifesteActe{UAI: acte.UAI, Annee: acte.Annee, Numero: acte.Numero, Objet: acte.Objet, Categorie: categorie,
-			Statut: acte.Statut, AfficheLe: acte.AfficheLe, AfficheMode: acte.AfficheMode, Notes: acte.Notes},
+			Statut: acte.Statut, AfficheLe: acte.AfficheLe, AfficheMode: acte.AfficheMode, Notes: acte.Notes,
+			PublierNotifie: acte.PublierNotifie},
 		Documents: []ManifesteDocument{},
 	}
 	for _, d := range docs {
 		m.Documents = append(m.Documents, ManifesteDocument{Fichier: path.Base(d.Chemin), Role: d.Role, Libelle: d.Libelle,
-			Ordre: d.Ordre, SHA256: d.SHA256, NomOrigine: d.NomOrigine})
+			Ordre: d.Ordre, SHA256: d.SHA256, NomOrigine: d.NomOrigine, Publique: d.Publique})
 	}
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {

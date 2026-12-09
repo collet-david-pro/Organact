@@ -42,17 +42,19 @@ type App struct {
 	erreur     string // erreur d'ouverture de la base, affichée par l'interface
 	conv       conversion.Convertisseur
 	integrite  *ged.RapportIntegrite // dernier contrôle d'intégrité
+	pub        publication           // mise à jour des dossiers publics
 }
 
 // New crée le service. baseDir est le dossier de stockage.
 func New(baseDir string) *App {
-	return &App{baseDir: baseDir, classement: classement.Defaut()}
+	return &App{baseDir: baseDir, classement: classement.Defaut(), pub: publication{signal: make(chan struct{}, 1)}}
 }
 
 // Startup est appelé par Wails à l'ouverture de la fenêtre : ouverture de la
 // base (verrou, contrôle d'intégrité, sauvegarde automatique).
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
+	go a.publicationEnContinu()
 	if err := a.ouvrir(); err != nil {
 		a.erreur = err.Error()
 		log.Printf("Ouverture de la base impossible : %v", err)

@@ -46,6 +46,7 @@ func (a *App) AjouterCategorie(nom string) error {
 
 // RenommerCategorie renomme une catégorie ; les dossiers de ses actes suivent.
 func (a *App) RenommerCategorie(id int64, nom string) error {
+	defer a.aPublier()
 	if a.ged == nil {
 		return errBase
 	}
@@ -54,6 +55,7 @@ func (a *App) RenommerCategorie(id int64, nom string) error {
 
 // SupprimerCategorie supprime une catégorie ; ses actes vont dans vers.
 func (a *App) SupprimerCategorie(id, vers int64) error {
+	defer a.aPublier()
 	if a.ged == nil {
 		return errBase
 	}
@@ -111,6 +113,7 @@ func (a *App) GetEtablissements() ([]store.Etablissement, error) {
 
 // ModifierEtablissement enregistre un établissement.
 func (a *App) ModifierEtablissement(e store.Etablissement) error {
+	defer a.aPublier()
 	if a.st == nil {
 		return errBase
 	}

@@ -28,6 +28,7 @@ func (a *App) ModifierNotes(acteID int64, notes string) error {
 // RetirerDocument retire un document d'un acte (corbeille, ou simple
 // détachement pour une pièce partagée).
 func (a *App) RetirerDocument(acteID, documentID int64) error {
+	defer a.aPublier()
 	if a.ged == nil {
 		return errBase
 	}
@@ -36,6 +37,7 @@ func (a *App) RetirerDocument(acteID, documentID int64) error {
 
 // RemplacerPieceJointe remplace une pièce jointe par le fichier choisi.
 func (a *App) RemplacerPieceJointe(acteID, documentID int64, chemin string) (ged.Resultat, error) {
+	defer a.aPublier()
 	if a.ged == nil {
 		return ged.Resultat{}, errBase
 	}
@@ -55,6 +57,7 @@ func (a *App) ListeCorbeille() ([]store.ElementCorbeille, error) {
 }
 
 func (a *App) RestaurerCorbeille(id int64) error {
+	defer a.aPublier()
 	if a.ged == nil {
 		return errBase
 	}
@@ -215,6 +218,7 @@ func (a *App) PropositionsReclassement() ([]ged.Reclassement, error) {
 // Reclasser applique la catégorie proposée aux actes choisis (dossiers
 // déplacés). Renvoie le nombre d'actes reclassés.
 func (a *App) Reclasser(ids []int64) (int, error) {
+	defer a.aPublier()
 	if a.ged == nil {
 		return 0, errBase
 	}
@@ -282,6 +286,7 @@ func (a *App) LireSauvegarde(chemin string) (*ged.ManifesteSauvegarde, error) {
 
 // ImporterSauvegarde ajoute les actes d'une archive à la base courante.
 func (a *App) ImporterSauvegarde(chemin string) (*ged.RapportImport, error) {
+	defer a.aPublier()
 	if a.ged == nil {
 		return nil, errBase
 	}
@@ -362,11 +367,13 @@ func (a *App) controleDemarrage() {
 	}
 	r, err := a.ged.VerifierIntegrite(false)
 	if err != nil {
+		a.aPublier()
 		return
 	}
 	integriteMu.Lock()
 	a.integrite = r
 	integriteMu.Unlock()
+	a.aPublier()
 }
 
 // GetIntegrite renvoie le dernier contrôle (nil s'il n'a pas encore eu lieu).
@@ -392,6 +399,7 @@ func (a *App) VerifierIntegrite(complet bool) (*ged.RapportIntegrite, error) {
 
 // Reparer applique une réparation, puis refait un contrôle rapide.
 func (a *App) Reparer(anomalie ged.Anomalie, action string) (*ged.RapportIntegrite, error) {
+	defer a.aPublier()
 	if a.ged == nil {
 		return nil, errBase
 	}
