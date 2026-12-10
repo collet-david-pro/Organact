@@ -1,7 +1,10 @@
-Unicode true
+﻿Unicode true
 
 ####
 ## Installateur d'Organ'act (NSIS), produit par `wails build -nsis`.
+##
+## ENCODAGE : ce fichier doit rester en UTF-8 AVEC BOM. Sans BOM, makensis
+## sous Windows le lit en Windows-1252 et les accents s'affichent « Ã© ».
 ##
 ## Installation pour l'utilisateur courant, SANS droits administrateur :
 ## programme dans %LOCALAPPDATA%\Programs\Organ'act, raccourcis dans le menu
