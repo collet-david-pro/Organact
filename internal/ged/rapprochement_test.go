@@ -104,4 +104,32 @@ func TestRapprochementPJ(t *testing.T) {
 	if l, _ := store.ListeActes(st.DB(), store.FiltreActes{Archives: store.ArchivesSeuls}); len(l) != 0 {
 		t.Error("acte remis en vigueur encore archivé")
 	}
+
+	// Par lot : tout ou rien ; un acte déjà archivé garde sa date et son motif.
+	var ids []int64
+	for _, a := range tousActes[:3] {
+		ids = append(ids, a.ID)
+	}
+	_ = g.ArchiverActe(ids[0], true, "premier motif")
+	if err := g.ArchiverActes(append(ids, 999999), true, "lot"); err == nil {
+		t.Error("lot avec un acte inconnu accepté")
+	}
+	if l, _ := store.ListeActes(st.DB(), store.FiltreActes{Archives: store.ArchivesSeuls}); len(l) != 1 {
+		t.Errorf("lot refusé mais %d acte(s) archivé(s)", len(l))
+	}
+	if err := g.ArchiverActes(ids, true, "lot"); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := store.ListeActes(st.DB(), store.FiltreActes{Archives: store.ArchivesSeuls}); len(l) != 3 {
+		t.Errorf("lot archivé : %d acte(s)", len(l))
+	}
+	if a, _ := store.ActeParID(st.DB(), ids[0]); a.ArchiveMotif != "premier motif" {
+		t.Errorf("motif d'un acte déjà archivé remplacé : %q", a.ArchiveMotif)
+	}
+	if err := g.ArchiverActes(ids, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := store.ListeActes(st.DB(), store.FiltreActes{Archives: store.ArchivesSeuls}); len(l) != 0 {
+		t.Errorf("lot remis en vigueur : %d encore archivé(s)", len(l))
+	}
 }

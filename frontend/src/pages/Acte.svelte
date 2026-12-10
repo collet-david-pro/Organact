@@ -5,6 +5,7 @@
   import { onDestroy, onMount } from 'svelte'
   import { Api, badgesStatut, dateFr, emetteurs, modesAffichage, statuts, type Categorie, type Fiche } from '../lib/api'
   import AffichageDialog from '../lib/components/AffichageDialog.svelte'
+  import ArchivageDialog from '../lib/components/ArchivageDialog.svelte'
   import Modal from '../lib/components/Modal.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { confirm, navigate, notify, ouvrirApercu, route } from '../lib/state.svelte'
@@ -316,19 +317,9 @@
 
   // Archivage : acte remplacé ou qui n'est plus en vigueur.
   let archivageOuvert = $state(false)
-  let motifArchivage = $state<'remplace' | 'caduc' | 'autre'>('remplace')
-  let remplacePar = $state('')
-  let autreMotif = $state('')
-  const motifChoisi = $derived(
-    motifArchivage === 'remplace'
-      ? `remplacé${remplacePar.trim() ? ` par l'acte n° ${remplacePar.trim()}` : ' par un autre acte'}`
-      : motifArchivage === 'caduc'
-        ? "n'est plus en vigueur"
-        : autreMotif.trim(),
-  )
-  async function archiver(archive: boolean) {
+  async function archiver(archive: boolean, motif = '') {
     try {
-      await Api.ArchiverActe(id, archive, archive ? motifChoisi : '')
+      await Api.ArchiverActe(id, archive, motif)
       notify(archive ? 'Acte archivé : retiré du dossier public et des listes' : 'Acte remis en vigueur')
       archivageOuvert = false
     } catch (e) {
@@ -678,35 +669,6 @@
   {/snippet}
 </Modal>
 
-<Modal bind:open={archivageOuvert} title="Archiver l'acte" subtitle="L'acte reste consultable avec ses documents, mais il est retiré du dossier public, des listes et des rappels." size="sm">
-  <div class="space-y-2 text-[13px]">
-    <label class="flex cursor-pointer items-start gap-2">
-      <input type="radio" class="mt-0.5" name="motif" checked={motifArchivage === 'remplace'} onchange={() => (motifArchivage = 'remplace')} />
-      <span class="flex-1">
-        Remplacé par un autre acte
-        {#if motifArchivage === 'remplace'}
-          <input class="input mt-1.5 h-8 text-[12.5px]" placeholder="N° de l'acte qui le remplace (facultatif)" bind:value={remplacePar} />
-        {/if}
-      </span>
-    </label>
-    <label class="flex cursor-pointer items-start gap-2">
-      <input type="radio" class="mt-0.5" name="motif" checked={motifArchivage === 'caduc'} onchange={() => (motifArchivage = 'caduc')} />
-      N'est plus en vigueur
-    </label>
-    <label class="flex cursor-pointer items-start gap-2">
-      <input type="radio" class="mt-0.5" name="motif" checked={motifArchivage === 'autre'} onchange={() => (motifArchivage = 'autre')} />
-      <span class="flex-1">
-        Autre raison
-        {#if motifArchivage === 'autre'}
-          <input class="input mt-1.5 h-8 text-[12.5px]" placeholder="Par exemple : convention résiliée" bind:value={autreMotif} />
-        {/if}
-      </span>
-    </label>
-  </div>
-  {#snippet footer()}
-    <button class="btn btn-secondary" onclick={() => (archivageOuvert = false)}>Annuler</button>
-    <button class="btn btn-primary" disabled={!motifChoisi} onclick={() => archiver(true)}><Archive size={16} />Archiver</button>
-  {/snippet}
-</Modal>
+<ArchivageDialog bind:open={archivageOuvert} onvalider={(motif) => archiver(true, motif)} />
 
 <AffichageDialog bind:open={affichageOuvert} onvalider={(date, mode) => statut('affiche', date, mode)} />

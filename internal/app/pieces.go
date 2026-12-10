@@ -199,3 +199,13 @@ func (a *App) ArchiverActe(acteID int64, archiver bool, motif string) error {
 	}
 	return a.ged.ArchiverActe(acteID, archiver, motif)
 }
+
+// ArchiverActes archive (ou remet en vigueur) une sélection d'actes, avec le
+// même motif.
+func (a *App) ArchiverActes(ids []int64, archiver bool, motif string) error {
+	defer a.aPublier()
+	if a.ged == nil {
+		return errBase
+	}
+	return a.ged.ArchiverActes(ids, archiver, motif)
+}

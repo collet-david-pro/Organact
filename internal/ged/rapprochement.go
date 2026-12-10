@@ -2,6 +2,7 @@ package ged
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"path"
 	"sort"
@@ -50,29 +51,52 @@ func (g *GED) DefinirPJIndisponible(acteID int64, indisponible bool) error {
 // retiré du dossier public, des listes et des rappels ; il reste consultable
 // avec ses documents.
 func (g *GED) ArchiverActe(acteID int64, archiver bool, motif string) error {
+	return g.ArchiverActes([]int64{acteID}, archiver, motif)
+}
+
+// ArchiverActes archive (ou remet en vigueur) plusieurs actes d'un coup,
+// avec le même motif : tout ou rien.
+func (g *GED) ArchiverActes(ids []int64, archiver bool, motif string) error {
 	motif = strings.TrimSpace(motif)
 	if archiver && motif == "" {
 		return errors.New("indiquez pourquoi l'acte est archivé")
 	}
+	date := time.Now().Format("2006-01-02")
 	err := g.st.Tx(func(q store.Q) error {
-		a, err := store.ActeParID(q, acteID)
-		if err != nil || a == nil {
-			return errors.Join(errors.New("acte introuvable"), err)
+		for _, id := range ids {
+			a, err := store.ActeParID(q, id)
+			if err != nil {
+				return err
+			}
+			if a == nil {
+				return fmt.Errorf("acte %d introuvable", id)
+			}
+			detail := "acte remis en vigueur"
+			if archiver {
+				if a.ArchiveLe != "" {
+					continue // déjà archivé : sa date et son motif sont gardés
+				}
+				a.ArchiveLe, a.ArchiveMotif = date, motif
+				detail = "acte archivé : " + motif
+			} else {
+				if a.ArchiveLe == "" {
+					continue
+				}
+				a.ArchiveLe, a.ArchiveMotif = "", ""
+			}
+			if err := store.UpdateActe(q, a); err != nil {
+				return err
+			}
+			if err := store.Journaliser(q, "archive", id, detail); err != nil {
+				return err
+			}
 		}
-		detail := "acte remis en vigueur"
-		if archiver {
-			a.ArchiveLe, a.ArchiveMotif = time.Now().Format("2006-01-02"), motif
-			detail = "acte archivé : " + motif
-		} else {
-			a.ArchiveLe, a.ArchiveMotif = "", ""
-		}
-		if err := store.UpdateActe(q, a); err != nil {
-			return err
-		}
-		return store.Journaliser(q, "archive", acteID, detail)
+		return nil
 	})
 	if err == nil {
-		_ = g.EcrireManifeste(acteID)
+		for _, id := range ids {
+			_ = g.EcrireManifeste(id)
+		}
 	}
 	return err
 }

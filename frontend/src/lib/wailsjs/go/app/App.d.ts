@@ -24,6 +24,8 @@ export function AnalyserPiecesRecues(arg1:Array<string>):Promise<Array<app.Piece
 
 export function ArchiverActe(arg1:number,arg2:boolean,arg3:string):Promise<void>;
 
+export function ArchiverActes(arg1:Array<number>,arg2:boolean,arg3:string):Promise<void>;
+
 export function ChangerCategorie(arg1:number,arg2:string):Promise<void>;
 
 export function ChangerStatut(arg1:ged.ChangeStatut):Promise<void>;

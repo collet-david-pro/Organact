@@ -162,7 +162,7 @@ Sur la fiche d'un acte, **PDF combiné** réunit l'acte et ses pièces dans l'or
 
 ### 6. Suivre l'affichage
 
-Quand un acte apparaît dans les « Actes affichables » de Dém'Act, marquez-le **affichable**, puis **affiché** avec la date et le mode. L'accueil rappelle les actes qui restent à afficher, et ceux à verser aux archives départementales après dix ans. Un acte remplacé ou qui n'est plus en vigueur s'**archive** depuis sa fiche : il quitte le dossier public et les listes, mais reste consultable.
+Quand un acte apparaît dans les « Actes affichables » de Dém'Act, marquez-le **affichable**, puis **affiché** avec la date et le mode. L'accueil rappelle les actes qui restent à afficher, et ceux à verser aux archives départementales après dix ans. Un acte remplacé ou qui n'est plus en vigueur s'**archive** depuis sa fiche : il quitte le dossier public et les listes, mais reste consultable. Pour traiter un lot, cochez les actes dans la liste, puis **Changer le statut…** : importé, affichable, affiché, classé sans suite, archivé ou remis en vigueur.
 
 ### 7. Sauvegarder
 

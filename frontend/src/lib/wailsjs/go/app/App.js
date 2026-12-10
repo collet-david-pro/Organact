@@ -38,6 +38,10 @@ export function ArchiverActe(arg1, arg2, arg3) {
   return window['go']['app']['App']['ArchiverActe'](arg1, arg2, arg3);
 }
 
+export function ArchiverActes(arg1, arg2, arg3) {
+  return window['go']['app']['App']['ArchiverActes'](arg1, arg2, arg3);
+}
+
 export function ChangerCategorie(arg1, arg2) {
   return window['go']['app']['App']['ChangerCategorie'](arg1, arg2);
 }

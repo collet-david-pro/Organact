@@ -2,9 +2,10 @@
   // Liste des actes : filtres (année, catégorie, statut, pièces jointes
   // manquantes), recherche dans le texte de tous les documents, et actions
   // de suivi sur une sélection d'actes.
-  import { Archive, BookText, Check, FilePlus2, Files, FolderPlus, Lightbulb, Megaphone, Paperclip, Search } from '@lucide/svelte'
+  import { Archive, BookText, FilePlus2, Files, FolderPlus, Lightbulb, Megaphone, Paperclip, Search } from '@lucide/svelte'
   import { Api, badgesStatut, dateFr, emetteurs, statuts, type ActeResume, type Categorie } from '../lib/api'
   import AffichageDialog from '../lib/components/AffichageDialog.svelte'
+  import ArchivageDialog from '../lib/components/ArchivageDialog.svelte'
   import EmptyState from '../lib/components/EmptyState.svelte'
   import Modal from '../lib/components/Modal.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
@@ -123,6 +124,32 @@
     }
   }
 
+  // Changement de statut de la sélection, depuis le menu de la barre.
+  let archivageOuvert = $state(false)
+  const selectionArchivee = $derived(actes.some((a) => selection.has(a.id) && a.archiveLe))
+  const selectionToutArchivee = $derived(actes.filter((a) => selection.has(a.id)).every((a) => a.archiveLe))
+  function changerStatut(choix: string) {
+    if (choix === 'affiche') affichageOuvert = true
+    else if (choix === 'archive') archivageOuvert = true
+    else if (choix === 'vigueur') void archiver(false)
+    else if (choix) void appliquer(choix)
+  }
+  async function archiver(archive: boolean, motif = '') {
+    const ids = [...selection]
+    try {
+      await Api.ArchiverActes(ids, archive, motif)
+      notify(
+        archive
+          ? `${ids.length} acte(s) archivé(s) : retirés du dossier public et de la liste (case « Archivés » pour les retrouver)`
+          : `${ids.length} acte(s) remis en vigueur`,
+      )
+      selection = new Set()
+      version++
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+  }
+
   async function confirmerPropositions() {
     const parStatut = new Map<string, number[]>()
     for (const a of propositionsSelection) parStatut.set(a.proposition, [...(parStatut.get(a.proposition) ?? []), a.id])
@@ -165,7 +192,7 @@
 </div>
 
 {#if selection.size > 0}
-  <div class="mb-3 flex flex-wrap items-center gap-2 rounded-control border border-primary/30 bg-primary-soft px-4 py-2.5 text-[13px]">
+  <div class="sticky top-0 z-20 mb-3 flex flex-wrap items-center gap-2 rounded-control border border-primary/30 bg-surface px-4 py-2.5 text-[13px] shadow-sm">
     <span class="font-medium">{selection.size} acte(s) sélectionné(s)</span>
     <div class="flex-1"></div>
     {#if propositionsSelection.length}
@@ -175,7 +202,15 @@
     {#if statut === 'a_verser'}
       <button class="btn btn-secondary btn-sm" onclick={verser}><Archive size={14} />Versés aux archives</button>
     {/if}
-    <button class="btn btn-secondary btn-sm" onclick={() => appliquer('affichable')}><Check size={14} />Affichables</button>
+    <select class="input h-8 w-52 text-[12.5px]" value="" onchange={(e) => { changerStatut(e.currentTarget.value); e.currentTarget.value = '' }} aria-label="Changer le statut de la sélection">
+      <option value="" disabled>Changer le statut…</option>
+      <option value="importe">Importé</option>
+      <option value="affichable">Affichable</option>
+      <option value="affiche">Affiché…</option>
+      <option value="sans_suite">Classé sans suite</option>
+      {#if selectionArchivee}<option value="vigueur">Remis en vigueur</option>{/if}
+      {#if !selectionToutArchivee}<option value="archive">Archivé…</option>{/if}
+    </select>
     <button class="btn btn-primary btn-sm" onclick={() => (affichageOuvert = true)}><Megaphone size={14} />Marquer affichés…</button>
     <button class="btn btn-ghost btn-sm" onclick={() => (selection = new Set())}>Désélectionner</button>
   </div>
@@ -243,6 +278,8 @@
     </table>
   </div>
 {/if}
+
+<ArchivageDialog bind:open={archivageOuvert} nombre={selection.size} onvalider={(motif) => archiver(true, motif)} />
 
 <AffichageDialog bind:open={affichageOuvert} nombre={selection.size} onvalider={(date, mode) => appliquer('affiche', [...selection], date, mode)} />
 
