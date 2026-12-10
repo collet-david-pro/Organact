@@ -98,6 +98,20 @@ export namespace app {
 	        this.protegee = source["protegee"];
 	    }
 	}
+	export class Deplacement {
+	    dossier: string;
+	    reste: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Deplacement(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dossier = source["dossier"];
+	        this.reste = source["reste"];
+	    }
+	}
 	export class DocumentFiche {
 	    id: number;
 	    acteId: number;

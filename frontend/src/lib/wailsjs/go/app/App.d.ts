@@ -66,6 +66,8 @@ export function DefinirStockage(arg1:string):Promise<string>;
 
 export function DemarrerDecouverte():Promise<void>;
 
+export function DeplacerStockage(arg1:string):Promise<app.Deplacement>;
+
 export function EnregistrerCopieModifiee(arg1:number,arg2:string,arg3:string):Promise<number>;
 
 export function EnregistrerRegles(arg1:Array<classement.Regle>):Promise<void>;

@@ -99,12 +99,9 @@ func estDossierOrganact(dir string) bool {
 	return err == nil
 }
 
-// DefinirStockage retient le dossier des données de la version installée et
-// l'ouvre. Un dossier qui contient déjà des données d'Organ'act (par exemple
-// celui d'une version portable) est repris tel quel ; un dossier occupé par
-// d'autres fichiers reçoit un sous-dossier « Organ'act ». Renvoie le dossier
-// retenu.
-func (a *App) DefinirStockage(dir string) (string, error) {
+// validerStockage vérifie le dossier proposé pour les données de la version
+// installée et le renvoie nettoyé.
+func (a *App) validerStockage(dir string) (string, error) {
 	if a.config == "" {
 		return "", errors.New("le dossier des données de la version portable est celui du logiciel")
 	}
@@ -117,11 +114,44 @@ func (a *App) DefinirStockage(dir string) (string, error) {
 	}
 	dir = filepath.Clean(dir)
 	// La désinstallation vide le dossier du programme : pas de données dedans.
-	if exe, err := os.Executable(); err == nil {
-		prog := filepath.Dir(exe)
-		if rel, err := filepath.Rel(prog, dir); err == nil && (rel == "." || !strings.HasPrefix(rel, "..")) {
-			return "", errors.New("choisissez un dossier en dehors du dossier du programme")
-		}
+	if exe, err := os.Executable(); err == nil && dans(filepath.Dir(exe), dir) {
+		return "", errors.New("choisissez un dossier en dehors du dossier du programme")
+	}
+	return dir, nil
+}
+
+// dans dit si enfant est le dossier parent ou s'y trouve.
+func dans(parent, enfant string) bool {
+	rel, err := filepath.Rel(filepath.Clean(parent), filepath.Clean(enfant))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+}
+
+// chevauche dit si a et b sont le même dossier ou si l'un contient l'autre.
+func chevauche(a, b string) bool { return dans(a, b) || dans(b, a) }
+
+// enregistrerStockage retient le dossier des données dans la configuration.
+func (a *App) enregistrerStockage(dir string) error {
+	data, _ := json.MarshalIndent(configuration{Stockage: dir}, "", "  ")
+	if err := os.MkdirAll(filepath.Dir(a.config), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(a.config, data, 0o644); err != nil {
+		return fmt.Errorf("choix impossible à enregistrer : %w", err)
+	}
+	log.Printf("Dossier de stockage : %s", dir)
+	return nil
+}
+
+// DefinirStockage retient le dossier des données de la version installée et
+// l'ouvre. Un dossier qui contient déjà des données d'Organ'act (par exemple
+// celui d'une version portable) est repris tel quel ; un dossier occupé par
+// d'autres fichiers reçoit un sous-dossier « Organ'act ». Renvoie le dossier
+// retenu. Les données du dossier précédent ne sont pas déplacées (voir
+// DeplacerStockage).
+func (a *App) DefinirStockage(dir string) (string, error) {
+	dir, err := a.validerStockage(dir)
+	if err != nil {
+		return "", err
 	}
 	if entrees, err := os.ReadDir(dir); err == nil && len(entrees) > 0 && !estDossierOrganact(dir) {
 		dir = filepath.Join(dir, "Organ'act")
@@ -129,15 +159,84 @@ func (a *App) DefinirStockage(dir string) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", fmt.Errorf("dossier impossible à créer : %w", err)
 	}
-	data, _ := json.MarshalIndent(configuration{Stockage: dir}, "", "  ")
-	if err := os.MkdirAll(filepath.Dir(a.config), 0o755); err != nil {
+	if err := a.enregistrerStockage(dir); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(a.config, data, 0o644); err != nil {
-		return "", fmt.Errorf("choix impossible à enregistrer : %w", err)
-	}
-	log.Printf("Dossier de stockage : %s", dir)
 	return dir, a.changerBase(dir)
+}
+
+// Deplacement décrit le résultat d'un déplacement des données.
+type Deplacement struct {
+	Dossier string `json:"dossier"` // nouveau dossier des données
+	// Reste : ancien dossier qui n'a pas pu être entièrement vidé (un
+	// fichier y était ouvert) ; ce qui y reste peut être supprimé.
+	Reste string `json:"reste"`
+}
+
+// DeplacerStockage déplace les données de la version installée (base, actes,
+// exports) dans dir, puis les y ouvre. Dans un dossier occupé par d'autres
+// fichiers, elles sont rangées dans un sous-dossier « Organ'act ». En cas
+// d'échec, les données restent (ou reviennent) dans le dossier actuel.
+func (a *App) DeplacerStockage(dir string) (Deplacement, error) {
+	dir, err := a.validerStockage(dir)
+	if err != nil {
+		return Deplacement{}, err
+	}
+	if a.ged == nil {
+		return Deplacement{}, errBase
+	}
+	ancien := a.baseDir
+	if estDossierOrganact(dir) {
+		return Deplacement{}, errors.New("ce dossier contient déjà des données d'Organ'act : pour les reprendre, utilisez « Ouvrir un autre dossier »")
+	}
+	if entrees, err := os.ReadDir(dir); err == nil && len(entrees) > 0 {
+		dir = filepath.Join(dir, "Organ'act")
+		if entrees, err := os.ReadDir(dir); err == nil && len(entrees) > 0 {
+			return Deplacement{}, fmt.Errorf("le dossier %s existe déjà et n'est pas vide : choisissez un autre dossier", dir)
+		}
+	}
+	if chevauche(ancien, dir) {
+		return Deplacement{}, errors.New("choisissez un dossier en dehors du dossier actuel des données")
+	}
+	if err := a.ged.VerifierEmplacement(dir); err != nil {
+		return Deplacement{}, err
+	}
+
+	// Base fermée et travaux d'arrière-plan suspendus pendant le déplacement.
+	a.pub.travail.Lock()
+	a.ocr.travail.Lock()
+	a.st.Close()
+	a.st, a.ged = nil, nil
+	d, err := deplacerDonnees(ancien, dir)
+	a.ocr.travail.Unlock()
+	a.pub.travail.Unlock()
+	if err != nil {
+		_ = a.changerBase(ancien)
+		return Deplacement{}, err
+	}
+	err = a.changerBase(dir)
+	if err == nil {
+		err = a.enregistrerStockage(dir)
+	}
+	if err != nil {
+		a.pub.travail.Lock()
+		a.ocr.travail.Lock()
+		if a.st != nil {
+			a.st.Close()
+			a.st, a.ged = nil, nil
+		}
+		d.annuler()
+		a.ocr.travail.Unlock()
+		a.pub.travail.Unlock()
+		_ = a.changerBase(ancien)
+		return Deplacement{}, fmt.Errorf("déplacement annulé, les données sont restées dans %s : %w", ancien, err)
+	}
+	res := Deplacement{Dossier: dir}
+	if !d.terminer() {
+		res.Reste = ancien
+	}
+	log.Printf("Données déplacées de %s vers %s", ancien, dir)
+	return res, nil
 }
 
 // dossierDecouverte est le dossier temporaire du mode découverte.

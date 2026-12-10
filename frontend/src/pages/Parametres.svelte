@@ -2,11 +2,12 @@
   // Paramètres : catégories (les dossiers suivent), règles de classement,
   // établissements, dossier public, dossier de stockage, dossier de dépôt des
   // téléchargements, reconnaissance de texte et sauvegardes de la base.
-  import { ArrowDown, ArrowUp, BookOpen, Building2, DatabaseBackup, FlaskConical, FolderDown, FolderOpen, Globe, Loader2, Plus, Printer, QrCode, RefreshCw, RotateCcw, Save, ScanText, Shuffle, Tags, Trash2, TriangleAlert, Wand2, X } from '@lucide/svelte'
+  import { ArrowDown, ArrowUp, BookOpen, Building2, DatabaseBackup, FlaskConical, FolderDown, FolderInput, FolderOpen, Globe, Loader2, Plus, Printer, QrCode, RefreshCw, RotateCcw, Save, ScanText, Shuffle, Tags, Trash2, TriangleAlert, Wand2, X } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { Api, dateFr } from '../lib/api'
   import Modal from '../lib/components/Modal.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
+  import { deplacerDonnees, ouvrirAutreDossier } from '../lib/stockage'
   import { confirm, navigate, notify, route } from '../lib/state.svelte'
   import { app, classement, ged, store } from '../lib/wailsjs/go/models'
   import { EventsOn } from '../lib/wailsjs/runtime/runtime'
@@ -542,8 +543,24 @@
     <div class="card space-y-3 p-5 text-[13px]">
       <h2 class="section-title flex items-center gap-2"><FolderOpen size={16} />Dossier de stockage</h2>
       <p class="font-mono text-[12px] break-all">{info?.stockage}</p>
-      <p class="text-muted">Le logiciel et ses données sont dans ce dossier : pour changer de poste ou faire une sauvegarde complète, copiez le dossier entier.</p>
-      <button class="btn btn-secondary btn-sm" onclick={() => Api.OuvrirDossierStockage()}><FolderOpen size={14} />Ouvrir le dossier</button>
+      {#if info?.installee}
+        <p class="text-muted">
+          Les actes, leurs pièces jointes et la base d'Organ'act sont rangés dans ce dossier. Vous pouvez les déplacer ailleurs (autre disque, dossier
+          synchronisé…) : Organ'act les y emmène et les rouvre.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-secondary btn-sm" onclick={() => Api.OuvrirDossierStockage()}><FolderOpen size={14} />Ouvrir le dossier</button>
+          <button class="btn btn-secondary btn-sm" disabled={info.decouverte} onclick={deplacerDonnees}><FolderInput size={14} />Déplacer les données…</button>
+          <button class="btn btn-ghost btn-sm" disabled={info.decouverte} onclick={ouvrirAutreDossier}>Ouvrir un autre dossier…</button>
+        </div>
+        {#if info.decouverte}<p class="text-[12px] text-muted">Quittez d'abord le mode découverte.</p>{/if}
+      {:else}
+        <p class="text-muted">
+          Version portable : le logiciel et ses données sont dans ce dossier. Pour les déplacer, changer de poste ou faire une sauvegarde complète, fermez
+          Organ'act et copiez le dossier entier.
+        </p>
+        <button class="btn btn-secondary btn-sm" onclick={() => Api.OuvrirDossierStockage()}><FolderOpen size={14} />Ouvrir le dossier</button>
+      {/if}
       <div class="border-t border-line pt-3">
         <p class="label">Conversion des documents Word</p>
         <p>{moteur ? `Avec ${moteur}` : 'Indisponible : ni Microsoft Word ni LibreOffice sur ce poste'}</p>

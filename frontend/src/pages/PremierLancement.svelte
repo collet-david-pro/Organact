@@ -35,7 +35,7 @@
   <div class="card space-y-4 p-6 text-[13.5px]">
     <p>
       Organ'act range les actes, leurs pièces jointes et sa base dans un dossier de ce poste. Choisissez un dossier
-      <span class="font-medium">sauvegardé</span> si possible (dossier de l'établissement, serveur). Vous pourrez en changer plus tard depuis « À propos ».
+      <span class="font-medium">sauvegardé</span> si possible (dossier de l'établissement, serveur). Vous pourrez le déplacer plus tard depuis « Paramètres », sans perdre vos actes.
     </p>
     <button class="btn btn-primary w-full justify-start" disabled={enCours || !defaut} onclick={() => definir(defaut)}>
       {#if enCours}<Loader2 size={16} class="animate-spin" />{:else}<FolderInput size={16} />{/if}

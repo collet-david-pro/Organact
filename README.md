@@ -64,7 +64,7 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 | **Recherche** | Texte de tous les documents, notes, sans limite de résultats ; reconnaissance du texte des PDF scannés et des images (JPEG, PNG, TIFF) en arrière-plan, avec le moteur de Windows 10 et 11 : aucun logiciel à installer, aucun envoi sur internet, documents jamais modifiés |
 | **Données** | Base locale sauvegardée à chaque ouverture, sauvegarde complète en ZIP (restauration, import d'un autre établissement), contrôle des fichiers modifiés hors du logiciel, fichier `acte.json` dans chaque dossier |
 | **Confort** | Mode clair ou sombre, accueil avec ce qui reste à faire, glisser-déposer depuis l'Explorateur, aide intégrée, mode découverte sur des actes fictifs |
-| **Installation** | Installateur sans droits administrateur (menu Démarrer, Bureau, dossier des données au choix) ou version portable en ZIP ; rapidité vérifiée sur un volume simulé de dix ans d'actes (2 000 actes, 8 000 fichiers) |
+| **Installation** | Installateur sans droits administrateur (menu Démarrer, Bureau, dossier des données au choix, déplaçable ensuite depuis les Paramètres) ou version portable en ZIP ; rapidité vérifiée sur un volume simulé de dix ans d'actes (2 000 actes, 8 000 fichiers) |
 
 <!-- /hub:fonctionnalites -->
 

@@ -7,7 +7,7 @@
   import Apercu from './lib/components/Apercu.svelte'
   import ConfirmDialog from './lib/components/ConfirmDialog.svelte'
   import Toasts from './lib/components/Toasts.svelte'
-  import { navigate, route, setTheme, theme, type Page } from './lib/state.svelte'
+  import { navigate, notify, route, setTheme, theme, type Page } from './lib/state.svelte'
   import About from './pages/About.svelte'
   import Accueil from './pages/Accueil.svelte'
   import Acte from './pages/Acte.svelte'
@@ -80,6 +80,12 @@
     decouverte = info.decouverte
     installee = info.installee
   })
+  // Message laissé avant un rechargement (déplacement des données).
+  const message = sessionStorage.getItem('organact-message')
+  if (message) {
+    sessionStorage.removeItem('organact-message')
+    notify(message)
+  }
 
   const isDark = $derived(theme.choice === 'dark' || (theme.choice === 'system' && document.documentElement.classList.contains('dark')))
 </script>

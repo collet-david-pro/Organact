@@ -4,28 +4,10 @@
   import { Api, type AppInfo } from '../lib/api'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { demarrerDecouverte, quitterDecouverte } from '../lib/decouverte'
-  import { confirm, notify } from '../lib/state.svelte'
+  import { deplacerDonnees, ouvrirAutreDossier } from '../lib/stockage'
 
   let info = $state<AppInfo | null>(null)
   void Api.GetAppInfo().then((i) => (info = i))
-
-  async function changerDossier() {
-    const ok = await confirm({
-      title: 'Changer de dossier des données',
-      message:
-        "Organ'act ouvrira le dossier choisi : un dossier vide pour repartir de zéro, ou un dossier Organ'act existant. Les données du dossier actuel restent où elles sont. Pour les déplacer, fermez d'abord Organ'act, déplacez le dossier complet dans l'Explorateur, puis choisissez-le ici.",
-      confirmLabel: 'Choisir le dossier',
-    })
-    if (!ok) return
-    const dir = await Api.ChoisirDossierStockage()
-    if (!dir) return
-    try {
-      await Api.DefinirStockage(dir)
-      location.reload()
-    } catch (e) {
-      notify(String(e), 'error')
-    }
-  }
 </script>
 
 <PageHeader title="À propos" />
@@ -45,7 +27,10 @@
     {#if info?.decouverte}<p class="alert alert-warning">Mode découverte : vos données restent dans ce dossier, intactes, et reviennent en quittant le mode découverte.</p>{/if}
     {#if info?.installee}
       <p class="text-muted">Les actes, leurs pièces jointes et la base d'Organ'act sont rangés dans ce dossier.</p>
-      <button class="btn btn-secondary btn-sm" disabled={info.decouverte} onclick={changerDossier}>Changer de dossier…</button>
+      <div class="flex flex-wrap gap-2">
+        <button class="btn btn-secondary btn-sm" disabled={info.decouverte} onclick={deplacerDonnees}>Déplacer les données…</button>
+        <button class="btn btn-ghost btn-sm" disabled={info.decouverte} onclick={ouvrirAutreDossier}>Ouvrir un autre dossier…</button>
+      </div>
     {:else}
       <p class="text-muted">Version portable : les données sont rangées à côté de organact.exe. Déplacez le dossier complet pour changer de poste.</p>
     {/if}

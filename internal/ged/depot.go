@@ -156,3 +156,21 @@ func nomLibre(p string) string {
 		}
 	}
 }
+
+// VerifierEmplacement dit si le dossier des données peut être déplacé dans
+// dir : il ne doit chevaucher ni le dossier de dépôt ni un dossier public.
+func (g *GED) VerifierEmplacement(dir string) error {
+	if g.chevaucheDepot(dir) {
+		return errors.New("ce dossier est lié au dossier de dépôt des téléchargements : choisissez un autre dossier")
+	}
+	etabs, err := store.Etablissements(g.st.DB())
+	if err != nil {
+		return err
+	}
+	for _, e := range etabs {
+		if e.DossierPublic != "" && (contient(e.DossierPublic, dir) || contient(dir, e.DossierPublic)) {
+			return fmt.Errorf("ce dossier est lié au dossier public de %s : choisissez un autre dossier", e.Nom)
+		}
+	}
+	return nil
+}

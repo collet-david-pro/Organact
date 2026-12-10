@@ -122,6 +122,10 @@ export function DemarrerDecouverte() {
   return window['go']['app']['App']['DemarrerDecouverte']();
 }
 
+export function DeplacerStockage(arg1) {
+  return window['go']['app']['App']['DeplacerStockage'](arg1);
+}
+
 export function EnregistrerCopieModifiee(arg1, arg2, arg3) {
   return window['go']['app']['App']['EnregistrerCopieModifiee'](arg1, arg2, arg3);
 }
