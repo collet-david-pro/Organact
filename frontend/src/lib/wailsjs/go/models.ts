@@ -144,6 +144,22 @@ export namespace app {
 	        this.infos = source["infos"];
 	    }
 	}
+	export class EtatDepot {
+	    dossier: string;
+	    fichiers: string[];
+	    erreur: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new EtatDepot(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dossier = source["dossier"];
+	        this.fichiers = source["fichiers"];
+	        this.erreur = source["erreur"];
+	    }
+	}
 	export class EtatPublication {
 	    etablissement: store.Etablissement;
 	    fichiers: number;

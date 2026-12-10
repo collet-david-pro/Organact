@@ -2,12 +2,12 @@
   // Ajout en masse : l'utilisateur dépose ou choisit des PDF (ou des
   // dossiers) ; Organ'act les lit et présente ce qu'il a reconnu, acte par
   // acte, avec la catégorie proposée. « Enregistrer » range le tout.
-  import { AlertTriangle, CheckCircle2, Copy, FileQuestion, FileText, FolderOpen, Loader2, Paperclip, Save, Upload } from '@lucide/svelte'
+  import { AlertTriangle, CheckCircle2, Copy, FileQuestion, FileText, FolderDown, FolderOpen, Loader2, Paperclip, Save, Upload } from '@lucide/svelte'
   import { onDestroy, onMount } from 'svelte'
-  import { Api, emetteurs, type Analyse, type Categorie, type RapportExport, type Resultat } from '../lib/api'
+  import { Api, emetteurs, type Analyse, type Categorie, type EtatDepot, type RapportExport, type Resultat } from '../lib/api'
   import EmptyState from '../lib/components/EmptyState.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
-  import { navigate, notify } from '../lib/state.svelte'
+  import { navigate, notify, route } from '../lib/state.svelte'
   import { OnFileDrop, OnFileDropOff } from '../lib/wailsjs/runtime/runtime'
 
   type Filtre = 'actes' | 'suivi' | 'autres' | 'alertes'
@@ -15,12 +15,35 @@
   let resultats = $state<Analyse[]>([])
   let categories = $state<Categorie[]>([])
   let enregistrement = $state(false)
-  type Bilan = { ajoutes: number; rattaches: number; attente: number; deja: number; erreurs: Resultat[]; actesAvecPJ: number }
+  type Bilan = { ajoutes: number; rattaches: number; attente: number; deja: number; erreurs: Resultat[]; actesAvecPJ: number; archives: number }
   let bilan = $state<Bilan | null>(null)
   let rapportCSV = $state<RapportExport | null>(null)
   let enCours = $state(false)
   let survol = $state(false)
   let filtre = $state<Filtre>('actes')
+  let depot = $state<EtatDepot | null>(null)
+
+  // Fichier posé directement dans le dossier de dépôt (déplacé dans « Importés » une fois rangé).
+  const dansDepot = (chemin: string) => {
+    const d = depot?.dossier.replace(/[\\/]+$/, '').toLowerCase()
+    const parent = chemin.replace(/[\\/][^\\/]*$/, '').toLowerCase()
+    return !!d && parent === d
+  }
+
+  async function chargerDepot() {
+    try {
+      depot = await Api.GetDepot()
+    } catch {
+      depot = null
+    }
+  }
+
+  async function examinerDepot() {
+    await chargerDepot()
+    if (depot?.erreur) return notify(depot.erreur, 'error')
+    if (!depot?.fichiers.length) return notify('Le dossier de dépôt est vide.', 'info')
+    await analyser(depot.fichiers)
+  }
 
   const actes = $derived(resultats.filter((r) => r.type === 'acte'))
   const suivi = $derived(resultats.filter((r) => r.type && r.type !== 'acte'))
@@ -44,7 +67,9 @@
         deja: res.filter((r) => r.statut === 'deja_present').length,
         erreurs: res.filter((r) => r.statut === 'erreur'),
         actesAvecPJ: res.filter((r) => r.statut === 'ajoute' && (parChemin.get(r.chemin)?.piecesJointes ?? 0) > 0).length,
+        archives: res.filter((r) => ['ajoute', 'rattache', 'en_attente', 'deja_present'].includes(r.statut) && dansDepot(r.chemin)).length,
       }
+      void chargerDepot()
       resultats = []
     } catch (e) {
       notify(String(e), 'error')
@@ -54,6 +79,8 @@
   }
 
   onMount(() => {
+    if (route.params.depot) void examinerDepot()
+    else void chargerDepot()
     void Api.GetCategories().then((c) => (categories = c)).catch((e) => notify(String(e), 'error'))
     OnFileDrop((_x, _y, paths) => {
       survol = false
@@ -71,6 +98,7 @@
     for (const c of csv) {
       try {
         rapportCSV = await Api.ImporterExportCSV(c)
+        if (dansDepot(c)) void chargerDepot()
       } catch (e) {
         notify(`${c.split(/[\\/]/).pop()} : ${e}`, 'error')
       }
@@ -101,6 +129,11 @@
 
 <PageHeader title="Ajouter des actes" subtitle="Déposez les PDF téléchargés depuis Dém'Act, ou un dossier entier.">
   {#snippet actions()}
+    {#if depot?.dossier}
+      <button class="btn btn-secondary" onclick={examinerDepot} disabled={enCours} title={depot.dossier}>
+        <FolderDown size={16} />Dossier de dépôt{depot.fichiers.length ? ` (${depot.fichiers.length})` : ''}
+      </button>
+    {/if}
     <button class="btn btn-secondary" onclick={choisirDossier} disabled={enCours}><FolderOpen size={16} />Choisir un dossier</button>
     <button class="btn btn-primary" onclick={choisirFichiers} disabled={enCours}><Upload size={16} />Choisir des fichiers</button>
   {/snippet}
@@ -132,6 +165,7 @@
         <p class="font-semibold">{bilan.ajoutes} acte(s) rangé(s){bilan.rattaches ? `, ${bilan.rattaches} document(s) de suivi rattaché(s)` : ''}</p>
         {#if bilan.attente}<p class="text-muted">{bilan.attente} document(s) de suivi attendent leur acte (dossier « _En attente »).</p>{/if}
         {#if bilan.deja}<p class="text-muted">{bilan.deja} fichier(s) déjà présent(s), non ajouté(s).</p>{/if}
+        {#if bilan.archives}<p class="text-muted">{bilan.archives} fichier(s) du dossier de dépôt déplacé(s) dans son sous-dossier « Importés ».</p>{/if}
         {#each bilan.erreurs as e}<p class="text-danger">{e.chemin.split(/[\\/]/).pop()} : {e.message}</p>{/each}
         <div class="flex flex-wrap gap-2 pt-2">
           {#if bilan.actesAvecPJ}

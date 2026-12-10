@@ -47,17 +47,27 @@ VIAddVersionKey "ProductName"     "${INFO_PRODUCTNAME}"
 ManifestDPIAware true
 
 !include "MUI2.nsh"
+!include "LogicLib.nsh"
+!include "WordFunc.nsh"
 
 !define MUI_ICON "..\icon.ico"
 !define MUI_UNICON "..\icon.ico"
 !define MUI_ABORTWARNING
 
-!define MUI_WELCOMEPAGE_TITLE "Installation d'Organ'act"
-!define MUI_WELCOMEPAGE_TEXT "Organ'act range et suit les actes administratifs issus de Dém'Act. Il fonctionne entièrement hors ligne.$\r$\n$\r$\nL'installation ne demande pas de droits administrateur : Organ'act est installé pour vous seul, sur ce poste.$\r$\n$\r$\nSi Organ'act est déjà installé, il sera mis à jour : vos actes sont conservés. Par précaution, faites d'abord une sauvegarde complète (page « Sauvegardes » d'Organ'act), puis fermez Organ'act avant de continuer.$\r$\n$\r$\nCliquez sur Suivant pour continuer."
+# Textes des pages d'accueil et de fin : première installation ou mise à
+# jour, selon la version déjà installée (voir .onInit).
+Var VersionInstallee
+Var TitreAccueil
+Var TexteAccueil
+Var TitreFin
+Var TexteFin
+
+!define MUI_WELCOMEPAGE_TITLE "$TitreAccueil"
+!define MUI_WELCOMEPAGE_TEXT "$TexteAccueil"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_TITLE "Organ'act est installé"
-!define MUI_FINISHPAGE_TEXT "Au premier lancement, choisissez le dossier où ranger vos actes.$\r$\n$\r$\nUn raccourci a été ajouté dans le menu Démarrer et sur le Bureau."
+!define MUI_FINISHPAGE_TITLE "$TitreFin"
+!define MUI_FINISHPAGE_TEXT "$TexteFin"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${PRODUCT_EXECUTABLE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Lancer Organ'act"
 !insertmacro MUI_PAGE_FINISH
@@ -73,8 +83,38 @@ InstallDir "$LOCALAPPDATA\Programs\Organ'act"
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 
+!define TEXTE_PRESENTATION "Organ'act range et suit les actes administratifs issus de Dém'Act. Il fonctionne entièrement hors ligne."
+
 Function .onInit
     !insertmacro wails.checkArchitecture
+
+    StrCpy $TitreAccueil "Installation d'Organ'act"
+    StrCpy $TexteAccueil "${TEXTE_PRESENTATION}$\r$\n$\r$\nL'installation ne demande pas de droits administrateur : Organ'act est installé pour vous seul, sur ce poste.$\r$\n$\r$\nCliquez sur Suivant pour continuer."
+    StrCpy $TitreFin "Organ'act est installé"
+    StrCpy $TexteFin "Au premier lancement, choisissez le dossier où ranger vos actes.$\r$\n$\r$\nUn raccourci a été ajouté dans le menu Démarrer et sur le Bureau."
+
+    # Version déjà installée : celle inscrite par l'installateur précédent
+    # dans la liste des applications de Windows.
+    SetRegView 64
+    ReadRegStr $VersionInstallee HKCU "${UNINST_KEY}" "DisplayVersion"
+    ${If} $VersionInstallee != ""
+        # 0 : même version ; 1 : celle-ci est plus récente ; 2 : plus ancienne.
+        ${VersionCompare} "${INFO_PRODUCTVERSION}" "$VersionInstallee" $0
+        ${If} $0 == 2
+            MessageBox MB_ICONSTOP "Organ'act $VersionInstallee est déjà installé sur ce poste.$\r$\n$\r$\nCet installateur contient la version ${INFO_PRODUCTVERSION}, plus ancienne : l'installation est annulée.$\r$\n$\r$\nTéléchargez le dernier installateur depuis la page Releases du projet." /SD IDOK
+            Abort
+        ${EndIf}
+        ${If} $0 == 0
+            StrCpy $TitreAccueil "Réinstallation d'Organ'act"
+            StrCpy $TexteAccueil "Organ'act ${INFO_PRODUCTVERSION} est déjà installé : il va être réinstallé à l'identique, ce qui répare un programme endommagé. Vos actes sont conservés.$\r$\n$\r$\nFermez Organ'act avant de continuer.$\r$\n$\r$\nCliquez sur Suivant pour continuer."
+            StrCpy $TitreFin "Organ'act est réinstallé"
+        ${Else}
+            StrCpy $TitreAccueil "Mise à jour d'Organ'act"
+            StrCpy $TexteAccueil "Organ'act $VersionInstallee est installé sur ce poste : il va être mis à jour vers la version ${INFO_PRODUCTVERSION}. Vos actes et vos réglages sont conservés.$\r$\n$\r$\nPar précaution, faites d'abord une sauvegarde complète (page « Sauvegardes » d'Organ'act), puis fermez Organ'act.$\r$\n$\r$\nCliquez sur Suivant pour continuer, ou sur Annuler pour faire la sauvegarde avant."
+            StrCpy $TitreFin "Organ'act est à jour"
+        ${EndIf}
+        StrCpy $TexteFin "Vos actes sont conservés : Organ'act retrouvera son dossier à l'ouverture et sauvegardera sa base avant tout changement."
+    ${EndIf}
 FunctionEnd
 
 Section

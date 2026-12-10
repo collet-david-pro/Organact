@@ -42,6 +42,10 @@ export function ChoisirDossier() {
   return window['go']['app']['App']['ChoisirDossier']();
 }
 
+export function ChoisirDossierDepot() {
+  return window['go']['app']['App']['ChoisirDossierDepot']();
+}
+
 export function ChoisirDossierPublic() {
   return window['go']['app']['App']['ChoisirDossierPublic']();
 }
@@ -84,6 +88,10 @@ export function CreerDossier(arg1, arg2) {
 
 export function CreerQRCode(arg1) {
   return window['go']['app']['App']['CreerQRCode'](arg1);
+}
+
+export function DefinirDossierDepot(arg1) {
+  return window['go']['app']['App']['DefinirDossierDepot'](arg1);
 }
 
 export function DefinirDossierPublic(arg1, arg2) {
@@ -140,6 +148,10 @@ export function GetCategories() {
 
 export function GetCategoriesDetail() {
   return window['go']['app']['App']['GetCategoriesDetail']();
+}
+
+export function GetDepot() {
+  return window['go']['app']['App']['GetDepot']();
 }
 
 export function GetEtablissements() {
@@ -240,6 +252,10 @@ export function OuvrirDocument(arg1) {
 
 export function OuvrirDossierActe(arg1) {
   return window['go']['app']['App']['OuvrirDossierActe'](arg1);
+}
+
+export function OuvrirDossierDepot() {
+  return window['go']['app']['App']['OuvrirDossierDepot']();
 }
 
 export function OuvrirDossierExports() {

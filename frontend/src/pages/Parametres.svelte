@@ -1,7 +1,8 @@
 <script lang="ts">
   // Paramètres : catégories (les dossiers suivent), règles de classement,
-  // établissements, dossier public, dossier de stockage et sauvegardes de la base.
-  import { ArrowDown, ArrowUp, BookOpen, Building2, DatabaseBackup, FlaskConical, FolderOpen, Globe, Loader2, Plus, Printer, QrCode, RefreshCw, RotateCcw, Save, Shuffle, Tags, Trash2, TriangleAlert, Wand2, X } from '@lucide/svelte'
+  // établissements, dossier public, dossier de stockage, dossier de dépôt des
+  // téléchargements et sauvegardes de la base.
+  import { ArrowDown, ArrowUp, BookOpen, Building2, DatabaseBackup, FlaskConical, FolderDown, FolderOpen, Globe, Loader2, Plus, Printer, QrCode, RefreshCw, RotateCcw, Save, Shuffle, Tags, Trash2, TriangleAlert, Wand2, X } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { Api, dateFr } from '../lib/api'
   import Modal from '../lib/components/Modal.svelte'
@@ -234,11 +235,41 @@
   let info = $state<app.AppInfo | null>(null)
   let sauvegardes = $state<app.Sauvegarde[]>([])
   let moteur = $state('')
+  let depot = $state<app.EtatDepot | null>(null)
 
   async function chargerGeneral() {
     info = await Api.GetAppInfo()
     sauvegardes = await Api.ListeSauvegardes()
     moteur = await Api.GetMoteurConversion()
+    depot = await Api.GetDepot().catch(() => null)
+  }
+
+  async function choisirDossierDepot() {
+    const chemin = await Api.ChoisirDossierDepot()
+    if (!chemin) return
+    try {
+      await Api.DefinirDossierDepot(chemin)
+      notify('Dossier de dépôt enregistré')
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+    depot = await Api.GetDepot().catch(() => null)
+  }
+
+  async function retirerDossierDepot() {
+    const ok = await confirm({
+      title: 'Ne plus utiliser ce dossier de dépôt ?',
+      message: "Organ'act ne surveillera plus ce dossier. Les fichiers qu'il contient restent en place.",
+      confirmLabel: 'Ne plus utiliser',
+    })
+    if (!ok) return
+    try {
+      await Api.DefinirDossierDepot('')
+      notify('Dossier de dépôt retiré')
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+    depot = await Api.GetDepot().catch(() => null)
   }
 
   const taille = (o: number) => (o > 1 << 20 ? `${(o / (1 << 20)).toFixed(1)} Mo` : `${Math.max(1, Math.round(o / 1024))} Ko`)
@@ -491,6 +522,31 @@
         <p>{moteur ? `Avec ${moteur}` : 'Indisponible : ni Microsoft Word ni LibreOffice sur ce poste'}</p>
       </div>
       <div class="border-t border-line pt-3"><p class="label">Version</p><p>{info?.version}</p></div>
+    </div>
+    <div class="card space-y-3 p-5 text-[13px] lg:order-last">
+      <h2 class="section-title flex items-center gap-2"><FolderDown size={16} />Dossier de dépôt des téléchargements</h2>
+      <p class="text-muted">
+        Réglez votre navigateur pour qu'il enregistre les téléchargements de Dém'Act dans ce dossier : à l'ouverture, l'accueil signale les nouveaux fichiers,
+        que vous vérifiez avant de les ranger. Une fois rangés, ils sont déplacés dans son sous-dossier « Importés ».
+      </p>
+      {#if depot?.dossier}
+        <p class="font-mono text-[12px] break-all">{depot.dossier}</p>
+        {#if depot.erreur}
+          <p class="text-warning">Dossier introuvable : rebranchez le disque, ou choisissez un autre dossier.</p>
+        {:else}
+          <p class="text-muted">{depot.fichiers.length ? `${depot.fichiers.length} fichier(s) en attente.` : 'Aucun fichier en attente.'}</p>
+        {/if}
+        <div class="flex flex-wrap gap-2">
+          {#if !depot.erreur}<button class="btn btn-secondary btn-sm" onclick={() => Api.OuvrirDossierDepot().catch((e) => notify(String(e), 'error'))}><FolderOpen size={14} />Ouvrir le dossier</button>{/if}
+          <button class="btn btn-secondary btn-sm" onclick={choisirDossierDepot}><FolderDown size={14} />Changer de dossier…</button>
+          <button class="btn btn-ghost btn-sm" onclick={retirerDossierDepot}><X size={14} />Ne plus utiliser</button>
+        </div>
+      {:else}
+        <p class="text-muted">Aucun dossier de dépôt. Choisissez un dossier réservé à cet usage, en dehors du dossier d'Organ'act et des dossiers publics.</p>
+        <button class="btn btn-primary btn-sm" disabled={info?.decouverte} onclick={choisirDossierDepot}><FolderDown size={14} />Choisir le dossier de dépôt…</button>
+        {#if info?.decouverte}<p class="hint">Indisponible en mode découverte.</p>{/if}
+      {/if}
+      <button class="cursor-pointer text-[12.5px] text-primary hover:underline" onclick={() => navigate('aide', { section: 'depot' })}>Voir le tutoriel</button>
     </div>
     <div class="card">
       <div class="flex items-center justify-between gap-3 px-5 pt-4 pb-2">

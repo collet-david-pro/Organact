@@ -15,6 +15,7 @@ export type ActeResume = store.ActeResume
 export type FiltreActes = store.FiltreActes
 export type TableauDeBord = app.TableauDeBord
 export type RapportExport = ged.RapportExport
+export type EtatDepot = app.EtatDepot
 
 /** Libellés des émetteurs. */
 export const emetteurs: Record<string, string> = {

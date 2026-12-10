@@ -51,7 +51,7 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 | | |
 |---|---|
 | **Documents reconnus** | Actes du conseil d'administration, de la commission permanente et du chef d'établissement (rectificatifs compris), récépissés de transmission, accusés de réception, bordereaux d'instruction avec décision et observations, export CSV de Dém'Act |
-| **Ajout** | Plusieurs PDF ou un dossier entier d'un coup, tableau récapitulatif avant enregistrement, doublons écartés, documents de suivi rattachés automatiquement à leur acte (ou mis en attente) |
+| **Ajout** | Plusieurs PDF ou un dossier entier d'un coup, ou dossier de dépôt où le navigateur enregistre les téléchargements de Dém'Act, tableau récapitulatif avant enregistrement, doublons écartés, documents de suivi rattachés automatiquement à leur acte (ou mis en attente) |
 | **Rangement** | `Actes/année/catégorie/numéro - titre/`, copies en lecture seule, originaux intacts, catégories et règles de classement modifiables, plusieurs établissements possibles (cité scolaire) |
 | **Pièces jointes** | Tout format conservé ; documents Word convertis en PDF quand Microsoft Word ou LibreOffice est installé ; pièce commune à plusieurs actes rangée une seule fois ; remplacement, retrait vers une corbeille restaurable |
 | **PDF** | Aperçu intégré, signature, tampon de l'établissement et texte libre (copie « signée » à côté de l'original), PDF combiné d'un acte, d'une séance ou d'un dossier, avec page de garde, sommaire et signets |
@@ -129,6 +129,15 @@ Les données sont créées dans ce dossier : `Actes` pour les documents, `organa
 ### 2. Ajouter les actes
 
 Téléchargez les actes depuis Dém'Act, puis glissez les PDF (ou le dossier) sur **Ajouter des actes**. Vérifiez la catégorie proposée pour chacun et cliquez sur **Enregistrer**. Les récépissés, accusés de réception et bordereaux se déposent de la même façon : ils rejoignent leur acte.
+
+**Dossier de dépôt (facultatif)** : pour ne plus glisser les fichiers, le navigateur peut enregistrer directement les téléchargements de Dém'Act dans un dossier qu'Organ'act surveille.
+
+1. Créez un dossier réservé à cet usage, par exemple `Documents\Téléchargements Dém'Act`, en dehors du dossier d'Organ'act et des dossiers publics.
+2. Dans Organ'act : **Paramètres › Général › Choisir le dossier de dépôt…**
+3. Dans le navigateur, choisissez ce dossier comme emplacement des téléchargements (Edge ou Chrome : Paramètres › Téléchargements › Emplacement ; Firefox : Paramètres › Général › Téléchargements). Pour ne l'utiliser que pour Dém'Act, activez plutôt « Toujours demander où enregistrer les fichiers ».
+4. Téléchargez depuis Dém'Act comme d'habitude. À l'ouverture d'Organ'act, l'accueil indique les fichiers en attente : **Examiner**, vérifiez, puis **Enregistrer**.
+
+Les fichiers rangés sont déplacés dans le sous-dossier `Importés`, que vous pouvez vider quand vous voulez. Les autres (pièces jointes, documents non reconnus) restent en place.
 
 ### 3. Fournir les pièces jointes
 

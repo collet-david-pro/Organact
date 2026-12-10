@@ -22,13 +22,13 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -83,14 +83,14 @@ jobs:
       # Prouve que ces fichiers sortent de cette compilation, à partir du code du
       # dépôt : gh attestation verify <fichier> --repo collet-david-pro/Organact
       - name: Attestation de provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             organact-installation.exe
             organact-windows-amd64.zip
             build/bin/organact.exe
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: organact-windows-amd64
           path: |
@@ -102,7 +102,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: organact-windows-amd64
           path: release-files
@@ -145,7 +145,7 @@ jobs:
           « À propos › Mode découverte » ouvre Organ'act sur des actes fictifs, sans toucher aux vôtres.
           EOF2
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: release-files/*
           body_path: release_notes.md

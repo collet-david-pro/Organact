@@ -26,6 +26,8 @@ export function ChoisirDestinationSauvegarde():Promise<string>;
 
 export function ChoisirDossier():Promise<string>;
 
+export function ChoisirDossierDepot():Promise<string>;
+
 export function ChoisirDossierPublic():Promise<string>;
 
 export function ChoisirDossierStockage():Promise<string>;
@@ -47,6 +49,8 @@ export function CreerAffiche(arg1:string):Promise<string>;
 export function CreerDossier(arg1:string,arg2:string):Promise<number>;
 
 export function CreerQRCode(arg1:string):Promise<string>;
+
+export function DefinirDossierDepot(arg1:string):Promise<void>;
 
 export function DefinirDossierPublic(arg1:string,arg2:string):Promise<ged.RapportPublication>;
 
@@ -75,6 +79,8 @@ export function GetAppInfo():Promise<app.AppInfo>;
 export function GetCategories():Promise<Array<store.Categorie>>;
 
 export function GetCategoriesDetail():Promise<Array<app.CategorieDetail>>;
+
+export function GetDepot():Promise<app.EtatDepot>;
 
 export function GetEtablissements():Promise<Array<store.Etablissement>>;
 
@@ -125,6 +131,8 @@ export function OrdonnerCategories(arg1:Array<number>):Promise<void>;
 export function OuvrirDocument(arg1:number):Promise<void>;
 
 export function OuvrirDossierActe(arg1:number):Promise<void>;
+
+export function OuvrirDossierDepot():Promise<void>;
 
 export function OuvrirDossierExports():Promise<void>;
 

@@ -75,6 +75,9 @@ func (g *GED) DefinirDossierPublic(uai, dossier string) (*RapportPublication, er
 		if contient(g.root, dossier) || contient(dossier, g.root) {
 			return nil, errors.New("le dossier public doit être en dehors du dossier de stockage d'Organ'act (et ne pas le contenir)")
 		}
+		if g.chevaucheDepot(dossier) {
+			return nil, errors.New("ce dossier est lié au dossier de dépôt des téléchargements : choisissez un autre dossier")
+		}
 		etabs, err := store.Etablissements(g.st.DB())
 		if err != nil {
 			return nil, err

@@ -17,7 +17,10 @@ func (a *App) Importer(demandes []ged.Demande) ([]ged.Resultat, error) {
 	if a.ged == nil {
 		return nil, errBase
 	}
-	return a.ged.Importer(demandes), nil
+	res := a.ged.Importer(demandes)
+	// Les fichiers pris en charge quittent le dossier de dépôt (sous-dossier « Importés »).
+	a.ged.ArchiverDepot(res)
+	return res, nil
 }
 
 // StatutAConfirmer est un filtre de la liste : les actes pour lesquels
@@ -127,7 +130,11 @@ func (a *App) ImporterExportCSV(chemin string) (*ged.RapportExport, error) {
 	if a.ged == nil {
 		return nil, errBase
 	}
-	return a.ged.ImporterExport(chemin)
+	r, err := a.ged.ImporterExport(chemin)
+	if err == nil {
+		a.ged.ArchiverFichiersDepot([]string{chemin})
+	}
+	return r, err
 }
 
 // Fiche est le détail d'un acte.

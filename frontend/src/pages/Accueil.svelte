@@ -1,8 +1,8 @@
 <script lang="ts">
   // Accueil : chiffres clés, actes à afficher, derniers actes rangés et
   // répartition par catégorie.
-  import { Archive, ChevronRight, DatabaseBackup, FilePlus2, Files, FolderKanban, Lightbulb, Megaphone, Paperclip, ShieldAlert, Sparkles } from '@lucide/svelte'
-  import { Api, dateFr, filtreVide, type ActeResume, type TableauDeBord } from '../lib/api'
+  import { Archive, ChevronRight, DatabaseBackup, FilePlus2, Files, FolderDown, FolderKanban, Lightbulb, Megaphone, Paperclip, ShieldAlert, Sparkles, TriangleAlert } from '@lucide/svelte'
+  import { Api, dateFr, filtreVide, type ActeResume, type EtatDepot, type TableauDeBord } from '../lib/api'
   import AffichageDialog from '../lib/components/AffichageDialog.svelte'
   import EmptyState from '../lib/components/EmptyState.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
@@ -12,6 +12,7 @@
   let t = $state<TableauDeBord | null>(null)
   let actes = $state<ActeResume[]>([])
   let affichageOuvert = $state(false)
+  let depot = $state<EtatDepot | null>(null)
 
   async function charger() {
     try {
@@ -23,6 +24,8 @@
     }
   }
   void charger()
+  // Dossier de dépôt : téléchargements de Dém'Act en attente d'ajout.
+  Api.GetDepot().then((d) => (depot = d)).catch(() => {})
 
   const joursSauvegarde = $derived(t?.derniereSauvegarde ? Math.floor((Date.now() - new Date(t.derniereSauvegarde).getTime()) / 86400000) : -1)
 
@@ -48,6 +51,16 @@
 </script>
 
 <PageHeader title="Accueil" subtitle="Rangement et suivi des actes administratifs issus de Dém'Act" />
+
+{#if depot?.dossier && depot.erreur}
+  <button class="alert alert-warning mb-3 flex w-full cursor-pointer items-center gap-2 text-left text-[13px]" onclick={() => navigate('parametres', { onglet: 'general' })}>
+    <TriangleAlert size={16} class="shrink-0" /><span class="flex-1">Dossier de dépôt introuvable : {depot.dossier}. Rebranchez le disque, ou choisissez un autre dossier dans les paramètres.</span><span class="font-medium">Paramètres</span>
+  </button>
+{:else if depot?.fichiers.length}
+  <button class="alert alert-info mb-3 flex w-full cursor-pointer items-center gap-2 text-left text-[13px]" onclick={() => navigate('ajout', { depot: true })}>
+    <FolderDown size={16} class="shrink-0" /><span class="flex-1">{depot.fichiers.length} fichier(s) dans le dossier de dépôt, à vérifier avant de les ranger.</span><span class="font-medium">Examiner</span>
+  </button>
+{/if}
 
 {#if t && t.total === 0}
   <div class="card">
