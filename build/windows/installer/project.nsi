@@ -53,7 +53,7 @@ ManifestDPIAware true
 !define MUI_ABORTWARNING
 
 !define MUI_WELCOMEPAGE_TITLE "Installation d'Organ'act"
-!define MUI_WELCOMEPAGE_TEXT "Organ'act range et suit les actes administratifs issus de Dém'Act. Il fonctionne entièrement hors ligne.$\r$\n$\r$\nL'installation ne demande pas de droits administrateur : Organ'act est installé pour vous seul, sur ce poste.$\r$\n$\r$\nSi Organ'act est ouvert, fermez-le avant de continuer. Une mise à jour conserve vos actes.$\r$\n$\r$\nCliquez sur Suivant pour continuer."
+!define MUI_WELCOMEPAGE_TEXT "Organ'act range et suit les actes administratifs issus de Dém'Act. Il fonctionne entièrement hors ligne.$\r$\n$\r$\nL'installation ne demande pas de droits administrateur : Organ'act est installé pour vous seul, sur ce poste.$\r$\n$\r$\nSi Organ'act est déjà installé, il sera mis à jour : vos actes sont conservés. Par précaution, faites d'abord une sauvegarde complète (page « Sauvegardes » d'Organ'act), puis fermez Organ'act avant de continuer.$\r$\n$\r$\nCliquez sur Suivant pour continuer."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "Organ'act est installé"
