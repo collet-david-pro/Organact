@@ -29,7 +29,7 @@ import (
 )
 
 // Version de l'application. La compilation d'une release la remplace par
-// le numéro du tag : -ldflags "-X organact/internal/app.Version=1.2.0".
+// le numéro du tag : -ldflags "-X organact/internal/app.Version=1.2.1".
 var Version = "1.0.0-dev"
 
 // App est le service unique lié à l'interface.

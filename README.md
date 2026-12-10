@@ -6,7 +6,7 @@
 
 <!-- hub:accroche -->Ranger, classer et suivre les actes administratifs d'un établissement scolaire issus de Dém'Act, hors ligne.<!-- /hub:accroche -->
 
-![Version](https://img.shields.io/badge/version-1.2.0-4f46e5)
+![Version](https://img.shields.io/badge/version-1.2.1-4f46e5)
 ![Windows](https://img.shields.io/badge/Windows-x64-0078d4)
 ![Hors ligne](https://img.shields.io/badge/internet-aucun-0e8a5f)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-667085)
@@ -258,8 +258,8 @@ node docs/captures/capture.mjs
 Publication : un tag `v*` lance la compilation Windows (exécutable portable et installateur) et crée la release GitHub.
 
 ```sh
-git tag v1.2.0
-git push origin v1.2.0
+git tag v1.2.1
+git push origin v1.2.1
 ```
 
 | Dossier | Rôle |

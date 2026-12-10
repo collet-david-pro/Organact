@@ -147,7 +147,7 @@
 
   const nb = (nom) => actes.filter((a) => a.categorie === nom).length
   const reponses = {
-    GetAppInfo: { version: '1.2.0', stockage: 'C:\\Organact', erreur: '', installee: false, aChoisir: false, decouverte: new URLSearchParams(location.search).has('decouverte'), aConvertir: new URLSearchParams(location.search).has('conversion') ? 8 : 0 },
+    GetAppInfo: { version: '1.2.1', stockage: 'C:\\Organact', erreur: '', installee: false, aChoisir: false, decouverte: new URLSearchParams(location.search).has('decouverte'), aConvertir: new URLSearchParams(location.search).has('conversion') ? 8 : 0 },
     GetTableauDeBord: {
       total: 142, pjManquantes: 2, aConfirmer: 2, aAfficher: 2, aVerser: 0, anomalies: 0,
       derniereSauvegarde: new Date().toISOString().slice(0, 10), annees: ['2026-2027', '2025-2026', '2024-2025'],
