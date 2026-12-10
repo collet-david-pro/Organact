@@ -191,6 +191,16 @@ ALTER TABLE actes ADD COLUMN publier_notifie INTEGER NOT NULL DEFAULT 0;
 	{7, "index pour l'historique et les gros volumes", `
 CREATE INDEX journal_acte ON journal(acte_id);
 `},
+	{8, "reconnaissance du texte des documents scannés", `
+-- Documents passés par la reconnaissance de texte (OCR) de Windows : le texte
+-- reconnu rejoint documents_texte ; cette table évite de recommencer.
+CREATE TABLE ocr (
+	document_id INTEGER PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
+	etat        TEXT NOT NULL, -- reconnu, vide (aucun texte lisible), echec
+	message     TEXT NOT NULL DEFAULT '',
+	traite_le   TEXT NOT NULL
+);
+`},
 }
 
 func (s *Store) migrate() error {

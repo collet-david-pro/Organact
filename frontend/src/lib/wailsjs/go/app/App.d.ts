@@ -6,6 +6,8 @@ import {classement} from '../models';
 import {store} from '../models';
 import {context} from '../models';
 
+export function ActiverOCR(arg1:boolean):Promise<void>;
+
 export function AjouterActeDossier(arg1:number,arg2:number):Promise<void>;
 
 export function AjouterCategorie(arg1:string):Promise<void>;
@@ -88,6 +90,8 @@ export function GetIntegrite():Promise<ged.RapportIntegrite>;
 
 export function GetMoteurConversion():Promise<string>;
 
+export function GetOCR():Promise<app.EtatOCR>;
+
 export function GetPublications():Promise<Array<app.EtatPublication>>;
 
 export function GetReglesClassement():Promise<classement.Config>;
@@ -159,6 +163,8 @@ export function Quit():Promise<void>;
 export function QuitterDecouverte():Promise<void>;
 
 export function Reclasser(arg1:Array<number>):Promise<number>;
+
+export function RelancerOCR():Promise<void>;
 
 export function RemplacerPieceJointe(arg1:number,arg2:number,arg3:string):Promise<ged.Resultat>;
 

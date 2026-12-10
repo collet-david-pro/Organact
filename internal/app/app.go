@@ -43,6 +43,7 @@ type App struct {
 	conv       conversion.Convertisseur
 	integrite  *ged.RapportIntegrite // dernier contrôle d'intégrité
 	pub        publication           // mise à jour des dossiers publics
+	ocr        reconnaissance        // reconnaissance du texte des documents scannés
 	// Version installée : fichier de configuration qui retient le dossier
 	// des données ("" : version portable).
 	config string
@@ -53,7 +54,7 @@ type App struct {
 
 // New crée le service. baseDir est le dossier de stockage.
 func New(baseDir string) *App {
-	return &App{baseDir: baseDir, classement: classement.Defaut(), pub: publication{signal: make(chan struct{}, 1)}}
+	return &App{baseDir: baseDir, classement: classement.Defaut(), pub: publication{signal: make(chan struct{}, 1)}, ocr: nouvelleReconnaissance()}
 }
 
 // Startup est appelé par Wails à l'ouverture de la fenêtre : ouverture de la
@@ -61,6 +62,7 @@ func New(baseDir string) *App {
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	go a.publicationEnContinu()
+	go a.reconnaissanceEnContinu()
 	if a.baseDir == "" {
 		return // version installée : dossier des données à choisir
 	}
@@ -70,6 +72,7 @@ func (a *App) Startup(ctx context.Context) {
 		return
 	}
 	go a.controleDemarrage()
+	a.aReconnaitre()
 }
 
 func (a *App) ouvrir() error {
@@ -93,6 +96,9 @@ func (a *App) ouvrir() error {
 // Shutdown est appelé par Wails à la fermeture : la base est fermée et le
 // verrou libéré.
 func (a *App) Shutdown(context.Context) {
+	a.ocr.annuler() // arrête une reconnaissance en cours
+	a.ocr.travail.Lock()
+	defer a.ocr.travail.Unlock()
 	if a.st != nil {
 		a.st.Close()
 	}

@@ -53,6 +53,8 @@ func NewInstallee(fichierConfig string) *App {
 // à jour des dossiers publics est suspendue pendant la bascule.
 func (a *App) changerBase(dir string) error {
 	a.pub.travail.Lock()
+	a.ocr.travail.Lock()
+	defer a.ocr.travail.Unlock()
 	if a.st != nil {
 		a.st.Close()
 	}
@@ -71,6 +73,7 @@ func (a *App) changerBase(dir string) error {
 	a.pub.travail.Unlock()
 	if err == nil {
 		go a.controleDemarrage()
+		a.aReconnaitre()
 	}
 	return err
 }

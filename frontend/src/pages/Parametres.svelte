@@ -1,8 +1,8 @@
 <script lang="ts">
   // Paramètres : catégories (les dossiers suivent), règles de classement,
   // établissements, dossier public, dossier de stockage, dossier de dépôt des
-  // téléchargements et sauvegardes de la base.
-  import { ArrowDown, ArrowUp, BookOpen, Building2, DatabaseBackup, FlaskConical, FolderDown, FolderOpen, Globe, Loader2, Plus, Printer, QrCode, RefreshCw, RotateCcw, Save, Shuffle, Tags, Trash2, TriangleAlert, Wand2, X } from '@lucide/svelte'
+  // téléchargements, reconnaissance de texte et sauvegardes de la base.
+  import { ArrowDown, ArrowUp, BookOpen, Building2, DatabaseBackup, FlaskConical, FolderDown, FolderOpen, Globe, Loader2, Plus, Printer, QrCode, RefreshCw, RotateCcw, Save, ScanText, Shuffle, Tags, Trash2, TriangleAlert, Wand2, X } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { Api, dateFr } from '../lib/api'
   import Modal from '../lib/components/Modal.svelte'
@@ -236,12 +236,39 @@
   let sauvegardes = $state<app.Sauvegarde[]>([])
   let moteur = $state('')
   let depot = $state<app.EtatDepot | null>(null)
+  let ocr = $state<app.EtatOCR | null>(null)
+
+  const chargerOCR = async () => (ocr = await Api.GetOCR().catch(() => null))
+  onMount(() => EventsOn('ocr', () => onglet === 'general' && void chargerOCR()))
+
+  const langueOCR = (tag: string) => (tag.toLowerCase().startsWith('fr') ? `français (${tag})` : tag)
+
+  async function activerOCR(actif: boolean) {
+    try {
+      await Api.ActiverOCR(actif)
+      notify(actif ? 'Reconnaissance de texte activée' : 'Reconnaissance de texte désactivée')
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+    await chargerOCR()
+  }
+
+  async function relancerOCR() {
+    try {
+      await Api.RelancerOCR()
+      notify('Reconnaissance relancée')
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+    await chargerOCR()
+  }
 
   async function chargerGeneral() {
     info = await Api.GetAppInfo()
     sauvegardes = await Api.ListeSauvegardes()
     moteur = await Api.GetMoteurConversion()
     depot = await Api.GetDepot().catch(() => null)
+    await chargerOCR()
   }
 
   async function choisirDossierDepot() {
@@ -547,6 +574,36 @@
         {#if info?.decouverte}<p class="hint">Indisponible en mode découverte.</p>{/if}
       {/if}
       <button class="cursor-pointer text-[12.5px] text-primary hover:underline" onclick={() => navigate('aide', { section: 'depot' })}>Voir le tutoriel</button>
+    </div>
+    <div class="card space-y-3 p-5 text-[13px] lg:order-last">
+      <h2 class="section-title flex items-center gap-2"><ScanText size={16} />Reconnaissance du texte des documents scannés</h2>
+      <p class="text-muted">
+        Un PDF scanné ou une photo n'a pas de texte : Organ'act le fait lire par le moteur de reconnaissance intégré à Windows, sur ce poste et sans internet,
+        pour que la recherche le trouve. Les documents ne sont jamais modifiés.
+      </p>
+      {#if ocr}
+        <label class="flex items-center gap-2">
+          <input type="checkbox" checked={ocr.actif} disabled={info?.decouverte} onchange={(e) => activerOCR(e.currentTarget.checked)} />
+          Reconnaître automatiquement le texte des documents scannés
+        </label>
+        {#if ocr.erreur}
+          <p class="text-warning">Indisponible : {ocr.erreur}.</p>
+        {:else if ocr.disponible}
+          <p><span class="text-muted">Moteur de Windows, langue :</span> {langueOCR(ocr.langue)}</p>
+        {:else if ocr.actif}
+          <p class="text-muted">Le moteur de Windows sera vérifié à la première reconnaissance.</p>
+        {/if}
+        {#if ocr.enCours}
+          <p class="flex items-center gap-2 text-info"><Loader2 size={14} class="animate-spin" />Reconnaissance en cours : {ocr.faits} document(s) lu(s), {ocr.aReconnaitre} restant(s).</p>
+        {/if}
+        <p class="text-muted">
+          {ocr.reconnus} document(s) reconnu(s) · {ocr.aReconnaitre} en attente · {ocr.vides} sans texte lisible{ocr.echecs ? ` · ${ocr.echecs} en échec` : ''}
+        </p>
+        {#if info?.decouverte}<p class="hint">Indisponible en mode découverte.</p>{/if}
+        {#if ocr.echecs || ocr.erreur}
+          <button class="btn btn-secondary btn-sm" onclick={relancerOCR}><RefreshCw size={14} />Réessayer</button>
+        {/if}
+      {/if}
     </div>
     <div class="card">
       <div class="flex items-center justify-between gap-3 px-5 pt-4 pb-2">

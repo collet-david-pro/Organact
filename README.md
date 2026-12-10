@@ -40,6 +40,7 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 - **Séances et dossiers** : tous les actes d'une séance du conseil d'administration, ou d'un dossier thématique (« Voyage à Rome »), réunis en un seul PDF.
 - **Suivi de l'affichage et de la conservation** : importé, affichable, affiché ; actes à verser aux archives après dix ans.
 - **Tout se retrouve** : recherche dans le texte de tous les documents et dans les notes, sans limite de résultats ; aperçu sans quitter le logiciel.
+- **Documents scannés lisibles** : le texte des PDF scannés et des photos est reconnu par le moteur intégré à Windows, sur le poste, pour que la recherche les trouve aussi.
 - **Sauvegarde complète en un fichier** : à garder sur une clé USB, à restaurer sur un autre poste, ou pour importer les actes d'un autre établissement.
 - **Publication en ligne, si on le souhaite** : les actes affichés sont copiés dans un dossier public (par exemple partagé avec Nuage en lecture seule), avec une affiche à QR code prête à imprimer.
 - **Historique de chaque acte** : import, pièces jointes, affichage, signature, publication, avec la date et l'heure.
@@ -60,6 +61,7 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 | **Suivi** | Statuts importé, affichable, affiché (date et mode : affichage, publication, notification) ou classé sans suite ; notes libres ; historique daté de chaque acte ; durée de conservation de dix ans et versement aux archives |
 | **Registre** | Liste des actes (année, séance, filtres) en PDF et pour Excel |
 | **Publication** | Un dossier public par établissement, hors du dossier d'Organ'act : actes affichés (version signée quand elle existe) et pièces jointes cochées « publique », registre des actes publiés ; rectificatifs pris en compte ; mise à jour automatique ; affiche A4 et image du QR code du lien de partage |
+| **Recherche** | Texte de tous les documents, notes, sans limite de résultats ; reconnaissance du texte des PDF scannés et des images (JPEG, PNG, TIFF) en arrière-plan, avec le moteur de Windows 10 et 11 : aucun logiciel à installer, aucun envoi sur internet, documents jamais modifiés |
 | **Données** | Base locale sauvegardée à chaque ouverture, sauvegarde complète en ZIP (restauration, import d'un autre établissement), contrôle des fichiers modifiés hors du logiciel, fichier `acte.json` dans chaque dossier |
 | **Confort** | Mode clair ou sombre, accueil avec ce qui reste à faire, glisser-déposer depuis l'Explorateur, aide intégrée, mode découverte sur des actes fictifs |
 | **Installation** | Installateur sans droits administrateur (menu Démarrer, Bureau, dossier des données au choix) ou version portable en ZIP ; rapidité vérifiée sur un volume simulé de dix ans d'actes (2 000 actes, 8 000 fichiers) |
@@ -209,6 +211,7 @@ gh attestation verify organact-installation.exe --repo collet-david-pro/Organact
 - **PDF.js et pdf-lib** : affichage et signature des PDF.
 - **pdfcpu et gofpdf** : PDF combinés et pages de garde.
 - **go-qrcode** : QR code de l'affiche du dossier public.
+- **Windows.Media.Ocr et Windows.Data.Pdf** (Windows 10 et 11, via go-ole) : reconnaissance du texte des documents scannés.
 
 <!-- /hub:stack -->
 

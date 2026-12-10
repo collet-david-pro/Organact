@@ -160,6 +160,38 @@ export namespace app {
 	        this.erreur = source["erreur"];
 	    }
 	}
+	export class EtatOCR {
+	    disponible: boolean;
+	    verifie: boolean;
+	    langue: string;
+	    erreur: string;
+	    actif: boolean;
+	    enCours: boolean;
+	    faits: number;
+	    aReconnaitre: number;
+	    reconnus: number;
+	    vides: number;
+	    echecs: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new EtatOCR(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.disponible = source["disponible"];
+	        this.verifie = source["verifie"];
+	        this.langue = source["langue"];
+	        this.erreur = source["erreur"];
+	        this.actif = source["actif"];
+	        this.enCours = source["enCours"];
+	        this.faits = source["faits"];
+	        this.aReconnaitre = source["aReconnaitre"];
+	        this.reconnus = source["reconnus"];
+	        this.vides = source["vides"];
+	        this.echecs = source["echecs"];
+	    }
+	}
 	export class EtatPublication {
 	    etablissement: store.Etablissement;
 	    fichiers: number;

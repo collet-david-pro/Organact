@@ -31,8 +31,10 @@ type etatPublication struct {
 }
 
 // aPublier demande une mise à jour des dossiers publics. Les demandes
-// rapprochées sont regroupées.
+// rapprochées sont regroupées. Elle suit chaque modification des données :
+// les documents ajoutés sont aussi proposés à la reconnaissance de texte.
 func (a *App) aPublier() {
+	a.aReconnaitre()
 	select {
 	case a.pub.signal <- struct{}{}:
 	default:

@@ -662,3 +662,9 @@ func sha256Hex(data []byte) string {
 }
 
 func bgCtx() context.Context { return context.Background() }
+
+// CheminAbsolu renvoie l'emplacement sur le disque d'un document rangé
+// (chemin relatif au dossier de stockage, tel qu'enregistré dans la base).
+func (g *GED) CheminAbsolu(rel string) string {
+	return filepath.Join(g.root, filepath.FromSlash(rel))
+}
