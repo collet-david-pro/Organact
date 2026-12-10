@@ -15,6 +15,12 @@ jobs:
   build:
     name: Compilation Windows x64
     runs-on: windows-latest
+    # id-token et attestations : attestation de provenance des fichiers publiés
+    # (identité temporaire délivrée par GitHub, aucun secret à gérer).
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
 
@@ -74,6 +80,16 @@ jobs:
           Compress-Archive -Path build/bin/organact.exe, LISEZMOI.txt -DestinationPath organact-windows-amd64.zip
           Copy-Item build/bin/organact-installation.exe organact-installation.exe
 
+      # Prouve que ces fichiers sortent de cette compilation, à partir du code du
+      # dépôt : gh attestation verify <fichier> --repo collet-david-pro/Organact
+      - name: Attestation de provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            organact-installation.exe
+            organact-windows-amd64.zip
+            build/bin/organact.exe
+
       - uses: actions/upload-artifact@v4
         with:
           name: organact-windows-amd64
@@ -108,7 +124,15 @@ jobs:
           Choisissez le dossier qui contenait `organact.exe` : vos actes sont repris tels quels.
 
           Windows peut afficher une alerte car le fichier n'est pas signé :
-          « Informations complémentaires », puis « Exécuter quand même ».
+          « Informations complémentaires », puis « Exécuter quand même ». Si l'antivirus
+          Microsoft Defender signale une menace, il s'agit d'une fausse alerte : voir le
+          [README](https://github.com/collet-david-pro/Organact#1-installer).
+
+          ## Origine des fichiers
+
+          Ces fichiers sont accompagnés d'une attestation de provenance GitHub : ils ont été
+          compilés automatiquement à partir du code source public de ce dépôt. Vérification :
+          `gh attestation verify organact-installation.exe --repo collet-david-pro/Organact`
 
           ## Mise à jour
 

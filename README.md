@@ -108,7 +108,16 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 <!-- hub:installation -->
 
 1. Prérequis : un PC sous Windows 10 ou 11 (64 bits). Rien d'autre à installer : l'affichage utilise Microsoft Edge WebView2, fourni avec Windows.
-2. Téléchargez `organact-installation.exe` depuis la page [Releases du projet](https://github.com/collet-david-pro/Organact/releases) et double-cliquez dessus. L'installation ne demande pas de droits administrateur et ajoute un raccourci dans le menu Démarrer et sur le Bureau. Windows peut afficher « Windows a protégé votre ordinateur » : le fichier n'est pas signé. Choisissez « Informations complémentaires », puis « Exécuter quand même ».
+2. Téléchargez `organact-installation.exe` depuis la page [Releases du projet](https://github.com/collet-david-pro/Organact/releases) et double-cliquez dessus. L'installation ne demande pas de droits administrateur et ajoute un raccourci dans le menu Démarrer et sur le Bureau.
+
+   > [!WARNING]
+   > **Windows peut bloquer l'installation.** Organ'act n'est pas signé par un certificat payant, ce qui déclenche deux alertes possibles :
+   >
+   > - **« Windows a protégé votre ordinateur »** (fenêtre bleue) : Windows ne connaît pas encore le fichier. Choisissez « Informations complémentaires », puis « Exécuter quand même ».
+   > - **« Menace détectée »** (alerte rouge de l'antivirus Microsoft Defender) : il s'agit d'une fausse alerte, fréquente pour les logiciels récents non signés ; le fichier est mis en quarantaine. Pour le récupérer : Sécurité Windows → Protection contre les virus et menaces → Historique de protection, ouvrez l'alerte, puis **Actions** → **Autoriser sur l'appareil**.
+   >
+   > Ne passez outre que pour un fichier téléchargé depuis la page [Releases du projet](https://github.com/collet-david-pro/Organact/releases), jamais pour une copie reçue par courriel ou d'une autre source. Son origine peut être vérifiée : voir [Vérifier l'origine des fichiers](#vérifier-lorigine-des-fichiers). Sur un poste géré par un service informatique, l'antivirus peut empêcher toute exception : demandez-lui d'autoriser le fichier.
+
 3. Au premier lancement, choisissez le dossier où ranger les actes (par défaut `Documents\Organ'act`), de préférence un dossier sauvegardé. Pour simplement essayer, choisissez plutôt le **mode découverte** : des actes fictifs, effacés en le quittant.
 
 Les données sont créées dans ce dossier : `Actes` pour les documents, `organact_donnees` (masqué) pour la base et ses sauvegardes. La désinstallation ne les supprime jamais. Pour changer de poste, faites une sauvegarde complète (étape 7) ou copiez le dossier entier.
@@ -167,6 +176,18 @@ Un acte annulé et remplacé par un rectificatif affiché est retiré. Organ'act
 ## 🔒 Confidentialité
 
 Organ'act ne se connecte jamais à internet et n'envoie aucune donnée. La publication en ligne, facultative, passe par le client de synchronisation de Nuage, qui envoie le seul contenu du dossier public. Les documents restent dans le dossier choisi, sur le poste. Les fichiers d'origine ne sont jamais modifiés : le logiciel en range une copie. Si un fichier est modifié, déplacé ou supprimé dans l'Explorateur, la page **Contrôle du dossier** le signale et propose une réparation.
+
+### Vérifier l'origine des fichiers
+
+Chaque fichier publié dans les [Releases](https://github.com/collet-david-pro/Organact/releases) est accompagné d'une **attestation de provenance** établie par GitHub au moment de la compilation. Elle garantit que le fichier a été produit par la compilation automatique de ce dépôt, à partir du code source public visible ici, et qu'il n'a pas été modifié depuis.
+
+L'attestation ne contrôle pas le code lui-même : elle garantit que le fichier téléchargé correspond exactement au code publié, que chacun peut lire. Un fichier modifié ou venu d'ailleurs échoue à la vérification.
+
+Les attestations sont listées sur la page [Attestations du dépôt](https://github.com/collet-david-pro/Organact/attestations). Pour vérifier un fichier téléchargé (par exemple pour un service informatique), avec l'outil en ligne de commande [GitHub CLI](https://cli.github.com) :
+
+```sh
+gh attestation verify organact-installation.exe --repo collet-david-pro/Organact
+```
 
 ## 🛠️ Stack technique
 
