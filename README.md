@@ -63,7 +63,7 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 | **Registre** | Liste des actes (année, séance, filtres) en PDF et pour Excel |
 | **Publication** | Un dossier public par établissement, hors du dossier d'Organ'act : actes affichés (version signée quand elle existe) et pièces jointes cochées « publique », dans la version choisie (originale, signée, ou les deux), registre des actes publiés ; rectificatifs pris en compte ; mise à jour automatique ; affiche A4 et image du QR code du lien de partage |
 | **Recherche** | Texte de tous les documents, notes, sans limite de résultats ; reconnaissance du texte des PDF scannés et des images (JPEG, PNG, TIFF) en arrière-plan, avec Tesseract intégré au logiciel (modèle français inclus) : aucun logiciel à installer, aucun envoi sur internet, documents jamais modifiés |
-| **Données** | Base locale sauvegardée à chaque ouverture, sauvegarde complète en ZIP (restauration, import d'un autre établissement), contrôle des fichiers modifiés hors du logiciel, fichier `acte.json` dans chaque dossier |
+| **Données** | Base locale sauvegardée à chaque ouverture, conversion proposée après une mise à jour (sauvegarde complète d'abord, copie de la base d'avant gardée), sauvegardes des versions précédentes converties à la restauration, sauvegarde complète en ZIP (restauration, import d'un autre établissement), contrôle des fichiers modifiés hors du logiciel, fichier `acte.json` dans chaque dossier |
 | **Confort** | Mode clair ou sombre, accueil avec ce qui reste à faire, glisser-déposer depuis l'Explorateur, aide intégrée, mode découverte sur des actes fictifs |
 | **Installation** | Installateur sans droits administrateur (menu Démarrer, Bureau, dossier des données au choix, déplaçable ensuite depuis les Paramètres) ou version portable en ZIP ; rapidité vérifiée sur un volume simulé de dix ans d'actes (2 000 actes, 8 000 fichiers) |
 
@@ -125,6 +125,8 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 
 Les données sont créées dans ce dossier : `Actes` pour les documents, `organact_donnees` (masqué) pour la base et ses sauvegardes. La désinstallation ne les supprime jamais. Pour changer de poste, faites une sauvegarde complète (étape 7) ou copiez le dossier entier.
 
+**Mettre à jour** : relancez simplement le nouvel installateur, Organ'act fermé ; les actes et les réglages sont conservés. Quand une version change le format des données, Organ'act l'annonce à son ouverture, propose une sauvegarde complète, puis convertit la base en gardant une copie de celle d'avant. Une sauvegarde faite avec une version précédente se restaure ou s'importe toujours : elle est convertie au passage.
+
 **Version portable** : `organact-windows-amd64.zip` se décompresse dans un dossier dédié (par exemple `C:\Organact`), qui contiendra aussi les données ; pratique sur un serveur ou une clé. Pour passer de la version portable à la version installée, choisissez au premier lancement le dossier qui contenait `organact.exe` : les actes sont repris tels quels.
 
 <!-- /hub:installation -->
@@ -144,7 +146,7 @@ Les fichiers rangés sont déplacés dans le sous-dossier `Importés`, que vous 
 
 ### 3. Fournir les pièces jointes
 
-L'accueil indique les actes incomplets. Ouvrez un acte et glissez ses pièces jointes dans la zone prévue : elles sont numérotées et rangées avec lui.
+L'accueil indique les actes incomplets. Ouvrez un acte et glissez ses pièces jointes dans la zone prévue : elles sont numérotées et rangées avec lui. Pour des pièces reçues à part (scan, photo), la page **Rattacher des PJ** lit le fichier et propose les actes incomplets qui lui correspondent. Une pièce qui ne sera jamais fournie se signale sur la fiche (« Pas de pièce jointe disponible ») : l'acte n'est plus réclamé.
 
 ### 4. Signer un contrat
 
@@ -156,7 +158,7 @@ Sur la fiche d'un acte, **PDF combiné** réunit l'acte et ses pièces dans l'or
 
 ### 6. Suivre l'affichage
 
-Quand un acte apparaît dans les « Actes affichables » de Dém'Act, marquez-le **affichable**, puis **affiché** avec la date et le mode. L'accueil rappelle les actes qui restent à afficher, et ceux à verser aux archives départementales après dix ans.
+Quand un acte apparaît dans les « Actes affichables » de Dém'Act, marquez-le **affichable**, puis **affiché** avec la date et le mode. L'accueil rappelle les actes qui restent à afficher, et ceux à verser aux archives départementales après dix ans. Un acte remplacé ou qui n'est plus en vigueur s'**archive** depuis sa fiche : il quitte le dossier public et les listes, mais reste consultable.
 
 ### 7. Sauvegarder
 

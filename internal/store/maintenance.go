@@ -98,5 +98,5 @@ func ToutesSeances(q Q) ([]Seance, error) {
 // verrou ni sauvegarde automatique, mise au schéma courant (c'est une copie
 // temporaire : la migrer est sans conséquence).
 func OuvrirArchive(root string) (*Store, error) {
-	return open(root, filepath.Join(root, DBFile), false)
+	return open(root, filepath.Join(root, DBFile), false, true)
 }

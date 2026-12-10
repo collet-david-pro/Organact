@@ -63,6 +63,7 @@ export namespace app {
 	    installee: boolean;
 	    aChoisir: boolean;
 	    decouverte: boolean;
+	    aConvertir: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new AppInfo(source);
@@ -76,6 +77,7 @@ export namespace app {
 	        this.installee = source["installee"];
 	        this.aChoisir = source["aChoisir"];
 	        this.decouverte = source["decouverte"];
+	        this.aConvertir = source["aConvertir"];
 	    }
 	}
 	export class CategorieDetail {
@@ -649,6 +651,8 @@ export namespace ged {
 	    actes: number;
 	    documents: number;
 	    etablissements: store.Etablissement[];
+	    schema: number;
+	    aConvertir: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ManifesteSauvegarde(source);
@@ -662,6 +666,8 @@ export namespace ged {
 	        this.actes = source["actes"];
 	        this.documents = source["documents"];
 	        this.etablissements = this.convertValues(source["etablissements"], store.Etablissement);
+	        this.schema = source["schema"];
+	        this.aConvertir = source["aConvertir"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1013,6 +1019,22 @@ export namespace store {
 	        this.id = source["id"];
 	        this.nom = source["nom"];
 	        this.ordre = source["ordre"];
+	    }
+	}
+	export class Conversion {
+	    de: number;
+	    vers: number;
+	    copie: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Conversion(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.de = source["de"];
+	        this.vers = source["vers"];
+	        this.copie = source["copie"];
 	    }
 	}
 	export class Dossier {

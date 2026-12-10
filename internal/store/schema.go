@@ -263,8 +263,8 @@ func (s *Store) migrate() error {
 	if err := s.db.QueryRow("SELECT COALESCE(MAX(version), 0) FROM schema_version").Scan(&current); err != nil {
 		return err
 	}
-	if current > migrations[len(migrations)-1].version {
-		return fmt.Errorf("la base a été créée par une version plus récente d'Organ'act (schéma %d) : mettez le logiciel à jour", current)
+	if current > SchemaActuel() {
+		return fmt.Errorf("%w (format %d)", ErrBaseRecente, current)
 	}
 	for _, m := range migrations {
 		if m.version <= current {
@@ -297,3 +297,32 @@ func (s *Store) migrate() error {
 
 // now renvoie l'heure locale au format enregistré en base.
 func now() string { return time.Now().Format("2006-01-02 15:04:05") }
+
+// CreerBaseAuFormat crée une base vide au format (schéma) donné, telle que
+// l'aurait créée une version précédente d'Organ'act : pour vérifier la
+// reprise des bases et des sauvegardes anciennes.
+func CreerBaseAuFormat(dbPath string, format int) error {
+	if fileExists(dbPath) {
+		return fmt.Errorf("%s existe déjà", dbPath)
+	}
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if _, err := db.Exec(`CREATE TABLE schema_version (version INTEGER PRIMARY KEY, description TEXT NOT NULL, applique_le TEXT NOT NULL)`); err != nil {
+		return err
+	}
+	for _, m := range migrations {
+		if m.version > format {
+			break
+		}
+		if _, err := db.Exec(m.sql); err != nil {
+			return err
+		}
+		if _, err := db.Exec("INSERT INTO schema_version VALUES (?, ?, ?)", m.version, m.description, now()); err != nil {
+			return err
+		}
+	}
+	return nil
+}

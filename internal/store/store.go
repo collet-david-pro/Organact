@@ -26,6 +26,10 @@ const (
 	BackupDir     = "sauvegardes"
 	LockFile      = "verrou"
 	backupsToKeep = 10
+	// Copies gardées avant une conversion de la base (mise à jour du logiciel),
+	// à part des copies d'ouverture qui tournent.
+	prefixeAvantMiseAJour  = "avant-mise-a-jour-"
+	copiesMiseAJourAGarder = 3
 )
 
 // Store est la base ouverte.
@@ -34,7 +38,53 @@ type Store struct {
 	root    string // dossier de stockage
 	lock    string
 	release func()
+	// Conversion : base convertie au format de cette version à l'ouverture
+	// (nil : déjà au bon format).
+	Conversion *Conversion
 }
+
+// Conversion décrit la mise au format d'une base créée par une version
+// précédente d'Organ'act.
+type Conversion struct {
+	De    int    `json:"de"`    // format (schéma) de la base avant conversion
+	Vers  int    `json:"vers"`  // format de cette version
+	Copie string `json:"copie"` // copie de la base d'avant, gardée dans les sauvegardes
+}
+
+// SchemaActuel renvoie le format (numéro de schéma) de la base de cette version.
+func SchemaActuel() int { return migrations[len(migrations)-1].version }
+
+// VersionSchema lit le format de la base d'un dossier de stockage sans la
+// modifier : 0 pour une base absente ou vide.
+func VersionSchema(root string) (int, error) {
+	return versionSchemaFichier(filepath.Join(root, DataDir, DBFile))
+}
+
+func versionSchemaFichier(dbPath string) (int, error) {
+	if !fileExists(dbPath) {
+		return 0, nil
+	}
+	// Lecture seule (aucune écriture n'est faite) ; un chemin simple, que
+	// les caractères du dossier (espaces, apostrophes, « # ») ne gênent pas.
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return 0, err
+	}
+	defer db.Close()
+	var n int
+	if err := db.QueryRow("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'").Scan(&n); err != nil {
+		return 0, fmt.Errorf("base illisible : %w", err)
+	}
+	if n == 0 {
+		return 0, nil
+	}
+	var v int
+	err = db.QueryRow("SELECT COALESCE(MAX(version), 0) FROM schema_version").Scan(&v)
+	return v, err
+}
+
+// ErrBaseRecente signale une base créée par une version plus récente.
+var ErrBaseRecente = errors.New("la base a été créée par une version plus récente d'Organ'act : mettez le logiciel à jour")
 
 // ErrVerrou signale une base déjà ouverte depuis un autre poste.
 var ErrVerrou = errors.New("dossier de stockage déjà ouvert sur un autre poste")
@@ -52,7 +102,7 @@ func Open(root string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s, err := open(root, filepath.Join(dataDir, DBFile), true)
+	s, err := open(root, filepath.Join(dataDir, DBFile), true, true)
 	if err != nil {
 		release()
 		return nil, err
@@ -61,8 +111,38 @@ func Open(root string) (*Store, error) {
 	return s, nil
 }
 
-func open(root, dbPath string, sauvegarde bool) (*Store, error) {
+// OuvrirSansConversion ouvre la base telle quelle, sans la convertir au
+// format de cette version (verrou posé) : pour en faire une sauvegarde
+// complète avant la conversion. Seules les lectures communes à tous les
+// formats sont possibles.
+func OuvrirSansConversion(root string) (*Store, error) {
+	dataDir := filepath.Join(root, DataDir)
+	release, err := acquireLock(filepath.Join(dataDir, LockFile))
+	if err != nil {
+		return nil, err
+	}
+	s, err := open(root, filepath.Join(dataDir, DBFile), false, false)
+	if err != nil {
+		release()
+		return nil, err
+	}
+	s.release = release
+	return s, nil
+}
+
+func open(root, dbPath string, sauvegarde, convertir bool) (*Store, error) {
 	existed := fileExists(dbPath)
+	avant := 0
+	if existed {
+		v, err := versionSchemaFichier(dbPath)
+		if err != nil {
+			return nil, err
+		}
+		if v > SchemaActuel() {
+			return nil, fmt.Errorf("%w (format %d, ce logiciel lit jusqu'au format %d)", ErrBaseRecente, v, SchemaActuel())
+		}
+		avant = v
+	}
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
 		return nil, err
@@ -95,11 +175,45 @@ func open(root, dbPath string, sauvegarde bool) (*Store, error) {
 			}
 		}
 	}
+	if !convertir {
+		return s, nil
+	}
+	if sauvegarde && avant > 0 && avant < SchemaActuel() {
+		// Base d'une version précédente : une copie est gardée avant de la
+		// convertir, à part des copies d'ouverture qui tournent.
+		copie, err := s.copieAvantMiseAJour(avant)
+		if err != nil {
+			db.Close()
+			return nil, fmt.Errorf("copie de la base avant la mise à jour impossible : %w", err)
+		}
+		s.Conversion = &Conversion{De: avant, Vers: SchemaActuel(), Copie: copie}
+	}
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, err
 	}
 	return s, nil
+}
+
+// copieAvantMiseAJour copie la base avant sa conversion ; les trois copies
+// les plus récentes de ce type sont gardées.
+func (s *Store) copieAvantMiseAJour(schema int) (string, error) {
+	dir := filepath.Join(s.root, DataDir, BackupDir)
+	nom := fmt.Sprintf("%s%s-format%d", prefixeAvantMiseAJour, time.Now().Format("20060102-150405"), schema)
+	dest := filepath.Join(dir, nom+".db")
+	for i := 2; fileExists(dest); i++ {
+		dest = filepath.Join(dir, fmt.Sprintf("%s-%d.db", nom, i))
+	}
+	if _, err := s.db.Exec("VACUUM INTO ?", dest); err != nil {
+		return "", err
+	}
+	entries, _ := filepath.Glob(filepath.Join(dir, prefixeAvantMiseAJour+"*.db"))
+	sort.Strings(entries)
+	for len(entries) > copiesMiseAJourAGarder {
+		_ = os.Remove(entries[0])
+		entries = entries[1:]
+	}
+	return dest, nil
 }
 
 // Close ferme la base et libère le verrou.

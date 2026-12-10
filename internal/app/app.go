@@ -45,6 +45,10 @@ type App struct {
 	pub        publication           // mise à jour des dossiers publics
 	ocr        reconnaissance        // reconnaissance du texte des documents scannés
 	attente    fichiersEnAttente     // pièces jointes reçues, avant rattachement
+	// aConvertir : format de la base d'une version précédente, pas encore
+	// ouverte (0 : rien à convertir) ; l'interface propose une sauvegarde
+	// complète avant la conversion.
+	aConvertir int
 	// Version installée : fichier de configuration qui retient le dossier
 	// des données ("" : version portable).
 	config string
@@ -63,16 +67,31 @@ func New(baseDir string) *App {
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	go a.publicationEnContinu()
+	if a.ouvrirAuDemarrage() {
+		go a.controleDemarrage()
+		a.aReconnaitre()
+	}
+}
+
+// ouvrirAuDemarrage ouvre la base du dossier de stockage, sauf si elle reste
+// à choisir ou à convertir. Renvoie vrai si la base est ouverte.
+func (a *App) ouvrirAuDemarrage() bool {
 	if a.baseDir == "" {
-		return // version installée : dossier des données à choisir
+		return false // version installée : dossier des données à choisir
+	}
+	if v, err := store.VersionSchema(a.baseDir); err == nil && v > 0 && v < store.SchemaActuel() {
+		// Base d'une version précédente : rien n'est touché avant l'accord
+		// de l'utilisateur (voir ConvertirBase).
+		a.aConvertir = v
+		log.Printf("Base au format %d, conversion au format %d proposée", v, store.SchemaActuel())
+		return false
 	}
 	if err := a.ouvrir(); err != nil {
 		a.erreur = err.Error()
 		log.Printf("Ouverture de la base impossible : %v", err)
-		return
+		return false
 	}
-	go a.controleDemarrage()
-	a.aReconnaitre()
+	return true
 }
 
 func (a *App) ouvrir() error {
@@ -119,6 +138,9 @@ type AppInfo struct {
 	// Decouverte : mode découverte (actes fictifs) ; Stockage est alors le
 	// dossier des vraies données.
 	Decouverte bool `json:"decouverte"`
+	// AConvertir : base d'une version précédente, à convertir avant de
+	// l'ouvrir (format actuel de la base, 0 : rien à convertir).
+	AConvertir int `json:"aConvertir"`
 }
 
 // GetAppInfo renvoie la version, le dossier de stockage et l'éventuelle erreur d'ouverture.
@@ -128,6 +150,9 @@ func (a *App) GetAppInfo() AppInfo {
 		info.Stockage = a.baseReelle
 	}
 	info.AChoisir = info.Installee && info.Stockage == "" && !info.Decouverte
+	if a.st == nil && !info.Decouverte {
+		info.AConvertir = a.aConvertir
+	}
 	return info
 }
 

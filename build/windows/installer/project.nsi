@@ -110,10 +110,10 @@ Function .onInit
             StrCpy $TitreFin "Organ'act est réinstallé"
         ${Else}
             StrCpy $TitreAccueil "Mise à jour d'Organ'act"
-            StrCpy $TexteAccueil "Organ'act $VersionInstallee est installé sur ce poste : il va être mis à jour vers la version ${INFO_PRODUCTVERSION}. Vos actes et vos réglages sont conservés.$\r$\n$\r$\nPar précaution, faites d'abord une sauvegarde complète (page « Sauvegardes » d'Organ'act), puis fermez Organ'act.$\r$\n$\r$\nCliquez sur Suivant pour continuer, ou sur Annuler pour faire la sauvegarde avant."
+            StrCpy $TexteAccueil "Organ'act $VersionInstallee est installé sur ce poste : il va être mis à jour vers la version ${INFO_PRODUCTVERSION}. Vos actes et vos réglages sont conservés.$\r$\n$\r$\nSi cette version change le format des données, Organ'act vous le dira à son ouverture et vous proposera une sauvegarde complète avant de les convertir.$\r$\n$\r$\nFermez Organ'act, puis cliquez sur Suivant pour continuer."
             StrCpy $TitreFin "Organ'act est à jour"
         ${EndIf}
-        StrCpy $TexteFin "Vos actes sont conservés : Organ'act retrouvera son dossier à l'ouverture et sauvegardera sa base avant tout changement."
+        StrCpy $TexteFin "Vos actes sont conservés : Organ'act retrouvera son dossier à l'ouverture. Si le format des données a changé, il proposera d'abord une sauvegarde complète, puis gardera une copie de la base d'avant la conversion."
     ${EndIf}
 FunctionEnd
 

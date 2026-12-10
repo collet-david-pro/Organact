@@ -37,31 +37,68 @@ type ManifesteSauvegarde struct {
 	Actes          int                   `json:"actes"`
 	Documents      int                   `json:"documents"`
 	Etablissements []store.Etablissement `json:"etablissements"`
+	// Schema : format de la base de l'archive (lu dans la base elle-même, les
+	// archives des premières versions ne le notant pas).
+	Schema int `json:"schema"`
+	// AConvertir : archive d'une version précédente, dont la base sera
+	// convertie au format de cette version (restauration ou import).
+	AConvertir bool `json:"aConvertir"`
 }
 
 // SauvegardeComplete écrit l'archive dans dest (fichier .zip). version est
 // celle du logiciel, notée dans le manifeste.
 func (g *GED) SauvegardeComplete(dest, version string) (*ManifesteSauvegarde, error) {
 	q := g.st.DB()
-	tmpDir, err := os.MkdirTemp("", "organact-sauvegarde-")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(tmpDir)
-	dbCopie := filepath.Join(tmpDir, store.DBFile)
-	if _, err := q.ExecContext(bgCtx(), "VACUUM INTO ?", dbCopie); err != nil {
-		return nil, fmt.Errorf("copie de la base impossible : %w", err)
-	}
 	actes, _ := store.TousActes(q)
 	docs, _ := store.TousDocuments(q)
 	etabs, _ := store.Etablissements(q)
 	m := &ManifesteSauvegarde{Format: 1, Date: time.Now().Format("2006-01-02 15:04"), Version: version,
-		Actes: len(actes), Documents: len(docs), Etablissements: etabs}
+		Actes: len(actes), Documents: len(docs), Etablissements: etabs, Schema: store.SchemaActuel()}
+	return m, ecrireSauvegarde(q, g.root, dest, m)
+}
+
+// SauvegardeAvantConversion fait la sauvegarde complète d'une base d'une
+// version précédente, ouverte sans conversion (store.OuvrirSansConversion) :
+// seules des lectures communes à tous les formats sont faites.
+func SauvegardeAvantConversion(st *store.Store, dest, version string) (*ManifesteSauvegarde, error) {
+	q := st.DB()
+	schema, err := store.VersionSchema(st.Root())
+	if err != nil {
+		return nil, err
+	}
+	m := &ManifesteSauvegarde{Format: 1, Date: time.Now().Format("2006-01-02 15:04"), Version: version,
+		Etablissements: []store.Etablissement{}, Schema: schema}
+	_ = q.QueryRowContext(bgCtx(), "SELECT count(*) FROM actes").Scan(&m.Actes)
+	_ = q.QueryRowContext(bgCtx(), "SELECT count(*) FROM documents").Scan(&m.Documents)
+	if rows, err := q.QueryContext(bgCtx(), "SELECT uai, nom, academie, adresse FROM etablissements ORDER BY uai"); err == nil {
+		for rows.Next() {
+			var e store.Etablissement
+			if rows.Scan(&e.UAI, &e.Nom, &e.Academie, &e.Adresse) == nil {
+				m.Etablissements = append(m.Etablissements, e)
+			}
+		}
+		rows.Close()
+	}
+	return m, ecrireSauvegarde(q, st.Root(), dest, m)
+}
+
+// ecrireSauvegarde écrit l'archive : manifeste, copie de la base, documents
+// et images de signature.
+func ecrireSauvegarde(q store.Q, root, dest string, m *ManifesteSauvegarde) error {
+	tmpDir, err := os.MkdirTemp("", "organact-sauvegarde-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmpDir)
+	dbCopie := filepath.Join(tmpDir, store.DBFile)
+	if _, err := q.ExecContext(bgCtx(), "VACUUM INTO ?", dbCopie); err != nil {
+		return fmt.Errorf("copie de la base impossible : %w", err)
+	}
 
 	tmp := dest + ".partiel"
 	f, err := os.Create(tmp)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	zw := zip.NewWriter(f)
 	ajouter := func(nom, source string, compresser bool) error {
@@ -102,8 +139,8 @@ func (g *GED) SauvegardeComplete(dest, version string) (*ManifesteSauvegarde, er
 			return err
 		}
 		for _, racine := range []struct{ dir, prefixe string }{
-			{filepath.Join(g.root, RacineActes), RacineActes},
-			{filepath.Join(g.root, store.DataDir, "signatures"), "signatures"},
+			{filepath.Join(root, RacineActes), RacineActes},
+			{filepath.Join(root, store.DataDir, "signatures"), "signatures"},
 		} {
 			err := filepath.WalkDir(racine.dir, func(p string, d fs.DirEntry, err error) error {
 				if err != nil || d.IsDir() || ignorable(d.Name()) {
@@ -123,14 +160,15 @@ func (g *GED) SauvegardeComplete(dest, version string) (*ManifesteSauvegarde, er
 	}
 	if err != nil {
 		os.Remove(tmp)
-		return nil, err
+		return err
 	}
 	if err := os.Rename(tmp, dest); err != nil {
-		return nil, err
+		return err
 	}
+	// Tables présentes dans tous les formats de la base.
 	_ = store.SetParametre(q, cleDerniereSauvegarde, time.Now().Format("2006-01-02"))
 	_ = store.Journaliser(q, "sauvegarde", 0, "sauvegarde complète : "+dest)
-	return m, nil
+	return nil
 }
 
 // DerniereSauvegardeComplete renvoie la date (AAAA-MM-JJ) de la dernière
@@ -158,7 +196,7 @@ func LireSauvegarde(zipPath string) (*ManifesteSauvegarde, error) {
 	}
 	defer zr.Close()
 	var m *ManifesteSauvegarde
-	var base bool
+	var base *zip.File
 	for _, f := range zr.File {
 		switch f.Name {
 		case nomManifesteSauvegarde:
@@ -173,13 +211,53 @@ func LireSauvegarde(zipPath string) (*ManifesteSauvegarde, error) {
 				return nil, err
 			}
 		case store.DBFile:
-			base = true
+			base = f
 		}
 	}
-	if m == nil || !base {
+	if m == nil || base == nil {
 		return nil, errors.New("ce fichier n'est pas une sauvegarde Organ'act")
 	}
+	// Format de la base de l'archive : une sauvegarde d'une version plus
+	// récente est refusée avant toute modification.
+	schema, err := schemaArchive(base)
+	if err != nil {
+		return nil, fmt.Errorf("base de la sauvegarde illisible : %w", err)
+	}
+	if schema > store.SchemaActuel() {
+		return nil, fmt.Errorf("cette sauvegarde a été faite avec une version plus récente d'Organ'act (%s) : mettez le logiciel à jour pour la restaurer ou l'importer", m.Version)
+	}
+	m.Schema, m.AConvertir = schema, schema < store.SchemaActuel()
 	return m, nil
+}
+
+// schemaArchive lit le format de la base contenue dans une archive.
+func schemaArchive(f *zip.File) (int, error) {
+	tmp, err := os.MkdirTemp("", "organact-format-")
+	if err != nil {
+		return 0, err
+	}
+	defer os.RemoveAll(tmp)
+	dir := filepath.Join(tmp, store.DataDir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return 0, err
+	}
+	r, err := f.Open()
+	if err != nil {
+		return 0, err
+	}
+	defer r.Close()
+	w, err := os.Create(filepath.Join(dir, store.DBFile))
+	if err != nil {
+		return 0, err
+	}
+	_, err = io.Copy(w, r)
+	if cerr := w.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return 0, err
+	}
+	return store.VersionSchema(tmp)
 }
 
 // ExtraireSauvegarde extrait une archive dans root selon la disposition d'un

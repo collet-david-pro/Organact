@@ -23,6 +23,7 @@
   import Pieces from './pages/Pieces.svelte'
   import Signatures from './pages/Signatures.svelte'
   import PremierLancement from './pages/PremierLancement.svelte'
+  import Conversion from './pages/Conversion.svelte'
   import { quitterDecouverte } from './lib/decouverte'
   import { demarrerReconnaissance } from './lib/ocr.svelte'
 
@@ -74,6 +75,7 @@
   let erreur = $state('')
   let stockage = $state('')
   let aChoisir = $state(false)
+  let aConvertir = $state(0)
   let decouverte = $state(false)
   let installee = $state(false)
   void Api.GetAppInfo().then((info) => {
@@ -81,10 +83,11 @@
     erreur = info.erreur
     stockage = info.stockage
     aChoisir = info.aChoisir
+    aConvertir = info.aConvertir
     decouverte = info.decouverte
     installee = info.installee
     // Lecture des documents scannés en arrière-plan, une fois la base ouverte.
-    if (!info.erreur && !info.aChoisir) demarrerReconnaissance()
+    if (!info.erreur && !info.aChoisir && !info.aConvertir) demarrerReconnaissance()
   })
   // Message laissé avant un rechargement (déplacement des données).
   const message = sessionStorage.getItem('organact-message')
@@ -159,6 +162,8 @@
       <div class="mx-auto max-w-[1400px] px-8 py-7">
         {#if aChoisir}
           <PremierLancement />
+        {:else if aConvertir}
+          <Conversion {version} {stockage} />
         {:else if erreur}
           <div class="card mx-auto mt-10 max-w-2xl p-6">
             <div class="flex items-start gap-3">

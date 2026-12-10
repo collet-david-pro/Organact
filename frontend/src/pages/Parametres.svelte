@@ -630,7 +630,7 @@
       <div class="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
         <div>
           <h2 class="section-title flex items-center gap-2"><DatabaseBackup size={16} />Sauvegardes de la base</h2>
-          <p class="hint">Une copie est faite à chaque ouverture ; les 10 plus récentes sont gardées.</p>
+          <p class="hint">Une copie est faite à chaque ouverture (les 10 plus récentes sont gardées), et avant chaque mise à jour du format de la base (les 3 dernières).</p>
         </div>
         <button class="btn btn-primary btn-sm" onclick={() => Api.SauvegarderBase().then((n) => { notify(`Sauvegarde ${n} créée`); return chargerGeneral() }).catch((e) => notify(String(e), 'error'))}>
           <Save size={14} />Sauvegarder maintenant
@@ -639,7 +639,13 @@
       <table class="table w-full text-[12.5px]">
         <tbody>
           {#each sauvegardes as s (s.nom)}
-            <tr><td class="font-mono">{s.nom}</td><td class="text-muted">{s.date}</td><td class="text-right text-muted">{taille(s.taille)}</td></tr>
+            <tr>
+              <td class="font-mono">
+                {s.nom}{#if s.nom.startsWith('avant-mise-a-jour-')}<span class="badge badge-info ml-2 font-sans">avant la mise à jour</span>{/if}
+              </td>
+              <td class="text-muted">{s.date}</td>
+              <td class="text-right text-muted">{taille(s.taille)}</td>
+            </tr>
           {:else}
             <tr><td class="py-4 text-center text-muted">Aucune sauvegarde pour l'instant.</td></tr>
           {/each}

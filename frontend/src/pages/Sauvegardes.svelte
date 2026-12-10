@@ -41,7 +41,10 @@
 
   const resume = (m: ged.ManifesteSauvegarde) =>
     `Sauvegarde du ${m.date} : ${m.actes} acte(s), ${m.documents} document(s)` +
-    (m.etablissements?.length ? `\nÉtablissement(s) : ${m.etablissements.map((e) => `${e.nom} (${e.uai})`).join(', ')}` : '')
+    (m.etablissements?.length ? `\nÉtablissement(s) : ${m.etablissements.map((e) => `${e.nom} (${e.uai})`).join(', ')}` : '') +
+    (m.aConvertir
+      ? `\n\nElle a été faite avec une version précédente d'Organ'act${m.version ? ` (${m.version})` : ''} : ses données seront converties au format de cette version.`
+      : '')
 
   async function restaurer() {
     const chemin = await Api.ChoisirArchive()

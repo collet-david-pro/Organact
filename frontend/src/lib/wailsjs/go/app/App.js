@@ -94,6 +94,10 @@ export function CombinerActe(arg1, arg2, arg3) {
   return window['go']['app']['App']['CombinerActe'](arg1, arg2, arg3);
 }
 
+export function ConvertirBase() {
+  return window['go']['app']['App']['ConvertirBase']();
+}
+
 export function ConvertirDocument(arg1) {
   return window['go']['app']['App']['ConvertirDocument'](arg1);
 }
@@ -396,6 +400,10 @@ export function RetirerDocument(arg1, arg2) {
 
 export function SauvegardeComplete(arg1) {
   return window['go']['app']['App']['SauvegardeComplete'](arg1);
+}
+
+export function SauvegarderAvantConversion(arg1) {
+  return window['go']['app']['App']['SauvegarderAvantConversion'](arg1);
 }
 
 export function SauvegarderBase() {
