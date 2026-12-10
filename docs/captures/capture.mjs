@@ -191,6 +191,10 @@ await menu(page, 'Ajouter des actes')
 await page.click('button:has-text("Choisir des fichiers")')
 await photo(page, 'app-ajout.png')
 
+await menu(page, 'Rattacher des PJ')
+await page.locator('button:has-text("Choisir des fichiers")').first().click()
+await photo(page, 'app-pieces.png')
+
 await menu(page, 'Signatures')
 await photo(page, 'app-signatures.png')
 
@@ -212,6 +216,10 @@ await page.close()
 page = await ouvrir('light', '&decouverte')
 await menu(page, 'À propos')
 await photo(page, 'app-decouverte.png')
+await page.close()
+
+page = await ouvrir('light', '&conversion')
+await photo(page, 'app-mise-a-jour.png')
 await page.close()
 
 // Couverture et aperçu de partage (hub, réseaux) : l'accueil, affiché en

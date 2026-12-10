@@ -147,7 +147,7 @@
 
   const nb = (nom) => actes.filter((a) => a.categorie === nom).length
   const reponses = {
-    GetAppInfo: { version: '0.1.0', stockage: 'C:\\Organact', erreur: '', installee: false, aChoisir: false, decouverte: new URLSearchParams(location.search).has('decouverte') },
+    GetAppInfo: { version: '1.2.0', stockage: 'C:\\Organact', erreur: '', installee: false, aChoisir: false, decouverte: new URLSearchParams(location.search).has('decouverte'), aConvertir: new URLSearchParams(location.search).has('conversion') ? 8 : 0 },
     GetTableauDeBord: {
       total: 142, pjManquantes: 2, aConfirmer: 2, aAfficher: 2, aVerser: 0, anomalies: 0,
       derniereSauvegarde: new Date().toISOString().slice(0, 10), annees: ['2026-2027', '2025-2026', '2024-2025'],
@@ -164,7 +164,27 @@
     ListeCorbeille: [],
     DocumentsAReconnaitre: { base: 1, documents: [] },
     GetOCR: { actif: true, aReconnaitre: 0, reconnus: 37, vides: 4, echecs: 0 },
-    ActesACompleter: [],
+    ActesACompleter: [
+      { id: 4, numero: '15', annee: '2026-2027', objet: 'Financement des voyages scolaires', titre: 'Séjour linguistique à Édimbourg', manquantes: 1, score: 0, motsCommuns: [] },
+      { id: 6, numero: '12', annee: '2026-2027', objet: 'Passation de conventions, de contrats et de marchés', titre: "Convention d'utilisation du gymnase municipal", manquantes: 1, score: 0, motsCommuns: [] },
+    ],
+    ChoisirPiecesRecues: ['C:\\Users\\cmartin\\Documents\\Scans\\Scan convention gymnase.pdf', 'C:\\Users\\cmartin\\Documents\\Scans\\IMG_2044.tif'],
+    AnalyserPiecesRecues: [
+      {
+        jeton: 'a1', nom: 'Scan convention gymnase.pdf', ext: '.pdf', taille: 1843200, aLire: false,
+        texte: "CONVENTION D'UTILISATION DU GYMNASE MUNICIPAL\nEntre la commune de Villefictive et le Collège des Tilleuls, pour les séances d'éducation physique et sportive.",
+        propositions: [
+          { id: 6, numero: '12', annee: '2026-2027', objet: 'Passation de conventions, de contrats et de marchés', titre: "Convention d'utilisation du gymnase municipal", manquantes: 1, score: 9.4, motsCommuns: ['gymnase', 'municipal', 'utilisation', 'convention'] },
+        ],
+      },
+      {
+        jeton: 'a2', nom: 'IMG_2044.tif', ext: '.tif', taille: 2621440, aLire: false,
+        texte: 'DEVIS N° 2026-118\nTransport en autocar : séjour linguistique à Édimbourg, élèves de 4e, aller et retour avec traversée.',
+        propositions: [
+          { id: 4, numero: '15', annee: '2026-2027', objet: 'Financement des voyages scolaires', titre: 'Séjour linguistique à Édimbourg', manquantes: 1, score: 7.1, motsCommuns: ['sejour', 'linguistique', 'edimbourg', 'eleves'] },
+        ],
+      },
+    ],
     PropositionsReclassement: [],
     GetIntegrite: { date: '2027-01-14 08:30', complet: false, fichiers: 412, duree: '6ms', anomalies: [] },
     VerifierIntegrite: { date: '2027-01-14 08:30', complet: false, fichiers: 412, duree: '6ms', anomalies: [] },

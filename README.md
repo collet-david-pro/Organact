@@ -6,7 +6,7 @@
 
 <!-- hub:accroche -->Ranger, classer et suivre les actes administratifs d'un établissement scolaire issus de Dém'Act, hors ligne.<!-- /hub:accroche -->
 
-![Version](https://img.shields.io/badge/version-1.0.0-4f46e5)
+![Version](https://img.shields.io/badge/version-1.2.0-4f46e5)
 ![Windows](https://img.shields.io/badge/Windows-x64-0078d4)
 ![Hors ligne](https://img.shields.io/badge/internet-aucun-0e8a5f)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-667085)
@@ -98,6 +98,10 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
     <td align="center"><img src="docs/images/app-historique.png" alt="Historique daté d'un acte : import, pièces jointes, affichage et signature"><br><sub>Historique d'un acte</sub></td>
     <td align="center"><img src="docs/images/app-decouverte.png" alt="Mode découverte : bandeau signalant des actes fictifs et bouton pour le quitter"><br><sub>Mode découverte</sub></td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/images/app-pieces.png" alt="Pièces jointes reçues à part : texte lu et actes incomplets proposés, avec les mots en commun"><br><sub>Rattacher des pièces jointes</sub></td>
+    <td align="center"><img src="docs/images/app-mise-a-jour.png" alt="Écran de mise à jour : sauvegarde complète proposée avant la conversion des données"><br><sub>Mise à jour des données</sub></td>
+  </tr>
 </table>
 
 > **Note :** les captures montrent un établissement et des actes fictifs.
@@ -123,7 +127,7 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 
 3. Au premier lancement, choisissez le dossier où ranger les actes (par défaut `Documents\Organ'act`), de préférence un dossier sauvegardé. Pour simplement essayer, choisissez plutôt le **mode découverte** : des actes fictifs, effacés en le quittant.
 
-Les données sont créées dans ce dossier : `Actes` pour les documents, `organact_donnees` (masqué) pour la base et ses sauvegardes. La désinstallation ne les supprime jamais. Pour changer de poste, faites une sauvegarde complète (étape 7) ou copiez le dossier entier.
+Les données sont créées dans ce dossier : `Actes` pour les documents, `organact_donnees` (masqué) pour la base et ses sauvegardes. La désinstallation ne les supprime jamais. Pour les déplacer ailleurs sur le poste (autre disque, dossier synchronisé) : **Paramètres › Général › Déplacer les données…**. Pour changer de poste, faites une sauvegarde complète (étape 7) ou copiez le dossier entier.
 
 **Mettre à jour** : relancez simplement le nouvel installateur, Organ'act fermé ; les actes et les réglages sont conservés. Quand une version change le format des données, Organ'act l'annonce à son ouverture, propose une sauvegarde complète, puis convertit la base en gardant une copie de celle d'avant. Une sauvegarde faite avec une version précédente se restaure ou s'importe toujours : elle est convertie au passage.
 
@@ -180,10 +184,10 @@ Organ'act peut tenir à jour un **dossier public** : une copie des actes affich�
 Ce qui est publié :
 
 - chaque acte marqué **affiché**, dans sa version signée quand elle existe ; un acte notifié à l'intéressé ne l'est que si l'on coche **Publier quand même** sur sa fiche ;
-- les pièces jointes cochées **publique** sur la fiche de l'acte, et elles seules ;
+- les pièces jointes cochées **publique** sur la fiche de l'acte, et elles seules ; pour une pièce signée (ou convertie en PDF), on coche la ou les versions à publier : l'originale, la signée, ou les deux ;
 - un **registre des actes publiés** à la racine du dossier.
 
-Un acte annulé et remplacé par un rectificatif affiché est retiré. Organ'act ne touche qu'aux fichiers qu'il a lui-même placés dans le dossier public. Avant de cocher une pièce jointe, vérifiez qu'elle ne contient pas de données personnelles : tout ce qui est publié peut être lu par quiconque dispose du lien.
+Un acte annulé et remplacé par un rectificatif affiché est retiré, de même qu'un acte **archivé** (remplacé ou qui n'est plus en vigueur). Organ'act ne touche qu'aux fichiers qu'il a lui-même placés dans le dossier public. Avant de cocher une pièce jointe, vérifiez qu'elle ne contient pas de données personnelles : tout ce qui est publié peut être lu par quiconque dispose du lien.
 
 ---
 
@@ -254,8 +258,8 @@ node docs/captures/capture.mjs
 Publication : un tag `v*` lance la compilation Windows (exécutable portable et installateur) et crée la release GitHub.
 
 ```sh
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 | Dossier | Rôle |
@@ -263,12 +267,12 @@ git push origin v1.0.0
 | `internal/pdftext` | extraction du texte des PDF, ligne par ligne |
 | `internal/demact` | reconnaissance des documents Dém'Act et de l'export CSV |
 | `internal/classement` | proposition de catégorie |
-| `internal/store` | base SQLite (schéma, migrations, sauvegardes, verrou) |
-| `internal/ged` | rangement des documents, pièces jointes, suivi, paramètres |
+| `internal/store` | base SQLite (schéma, migrations et conversion des bases anciennes, sauvegardes, verrou) |
+| `internal/ged` | rangement des documents, pièces jointes et rapprochement des pièces reçues, suivi, archivage, publication, sauvegardes complètes |
 | `internal/pdfgen` | PDF combiné (fusion, images, page de garde, signets) |
 | `internal/conversion` | conversion Word vers PDF (Microsoft Word ou LibreOffice) |
-| `internal/app` | services exposés à l'interface |
-| `frontend` | interface Svelte |
+| `internal/app` | services exposés à l'interface (dont la file de reconnaissance de texte et les pièces reçues à part) |
+| `frontend` | interface Svelte ; lecture des scans avec Tesseract (`src/lib/ocr.svelte.ts`) |
 | `docs/captures` | génération des captures avec des données fictives |
 
 </details>

@@ -16,6 +16,10 @@
       "legende": "Ajout en masse"
     },
     {
+      "src": "docs/images/app-pieces.png",
+      "legende": "Rattacher des pièces jointes"
+    },
+    {
       "src": "docs/images/app-seances.png",
       "legende": "Séances"
     },
@@ -34,6 +38,10 @@
     {
       "src": "docs/images/app-historique.png",
       "legende": "Historique d'un acte"
+    },
+    {
+      "src": "docs/images/app-mise-a-jour.png",
+      "legende": "Mise à jour des données"
     },
     {
       "src": "docs/images/app-decouverte.png",
