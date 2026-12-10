@@ -54,7 +54,7 @@ export function aujourdhuiISO(): string {
 }
 
 /** Filtre vide de la liste des actes. */
-export const filtreVide = (): FiltreActes => ({ annee: '', categorieId: 0, statut: '', texte: '', pjManquantes: false, seanceId: 0, dossierId: 0, aVerser: false })
+export const filtreVide = (): FiltreActes => ({ annee: '', categorieId: 0, statut: '', texte: '', pjManquantes: false, seanceId: 0, dossierId: 0, aVerser: false, archives: '' })
 
 /** AAAA-MM-JJ → JJ/MM/AAAA. */
 export function dateFr(iso: string): string {

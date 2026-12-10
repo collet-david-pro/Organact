@@ -301,11 +301,14 @@ func (g *GED) RemplacerPieceJointe(acteID, documentID int64, chemin string) Resu
 	if r.Statut == ResPJ {
 		r.Message = fmt.Sprintf("pièce jointe n° %d remplacée (l'ancienne est dans la corbeille)", ordre)
 		if d.Publique {
-			// La nouvelle pièce reste publique, comme celle qu'elle remplace.
+			// La nouvelle pièce reste publique, comme celle qu'elle remplace,
+			// dans sa version la plus récente (version PDF d'un document Word).
 			if docs, err := store.DocumentsActe(q, acteID); err == nil {
 				for _, x := range docs {
 					if x.Role == store.RolePieceJointe && x.Ordre == ordre {
-						_ = store.DefinirPublique(q, x.ID, true)
+						if v, err := store.DerniereVersion(q, x.ID); err == nil {
+							_ = store.DefinirPublique(q, v, true)
+						}
 					}
 				}
 			}

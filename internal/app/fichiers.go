@@ -1,12 +1,16 @@
 package app
 
 import (
+	"image/png"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 
 	"organact/internal/store"
+
+	"github.com/hhrutter/tiff"
 )
 
 // PrefixeFichiers est l'adresse interne par laquelle l'interface lit les
@@ -34,6 +38,16 @@ func (a *App) middleware(next http.Handler) http.Handler {
 			return
 		}
 		kind, idStr, _ := strings.Cut(rest, "/")
+		if kind == "recu" {
+			// Pièce reçue, pas encore rangée : lue par son jeton.
+			chemin, ok := a.attente.chemin(idStr)
+			if !ok {
+				http.NotFound(w, r)
+				return
+			}
+			servir(w, r, chemin)
+			return
+		}
 		id, err := strconv.ParseInt(idStr, 10, 64)
 		if err != nil {
 			http.NotFound(w, r)
@@ -59,7 +73,31 @@ func (a *App) middleware(next http.Handler) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Cache-Control", "no-store")
-		http.ServeFile(w, r, filepath.Join(a.baseDir, filepath.FromSlash(chemin)))
+		servir(w, r, filepath.Join(a.baseDir, filepath.FromSlash(chemin)))
 	})
+}
+
+// servir envoie un fichier. Avec « ?png=1 », une image TIFF (que le
+// navigateur ne sait pas afficher) est convertie en PNG, pour la
+// reconnaissance de texte.
+func servir(w http.ResponseWriter, r *http.Request, chemin string) {
+	w.Header().Set("Cache-Control", "no-store")
+	ext := strings.ToLower(filepath.Ext(chemin))
+	if r.URL.Query().Get("png") == "1" && (ext == ".tif" || ext == ".tiff") {
+		f, err := os.Open(chemin)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer f.Close()
+		img, err := tiff.Decode(f)
+		if err != nil {
+			http.Error(w, "image TIFF illisible", http.StatusUnprocessableEntity)
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		_ = png.Encode(w, img)
+		return
+	}
+	http.ServeFile(w, r, chemin)
 }

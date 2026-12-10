@@ -236,20 +236,27 @@ type Acte struct {
 	VerseLe       string `json:"verseLe"`    // versement aux archives départementales
 	// PublierNotifie : acte notifié à l'intéressé, publié quand même dans le
 	// dossier public (choix explicite sur la fiche).
-	PublierNotifie bool   `json:"publierNotifie"`
-	CreeLe         string `json:"creeLe"`
-	ModifieLe      string `json:"modifieLe"`
+	PublierNotifie bool `json:"publierNotifie"`
+	// PJIndisponible : les pièces jointes annoncées ne seront pas fournies ;
+	// l'acte ne figure plus parmi ceux à compléter.
+	PJIndisponible bool `json:"pjIndisponible"`
+	// ArchiveLe : date d'archivage d'un acte remplacé ou qui n'est plus en
+	// vigueur (vide : acte en vigueur) ; ArchiveMotif en dit la raison.
+	ArchiveLe    string `json:"archiveLe"`
+	ArchiveMotif string `json:"archiveMotif"`
+	CreeLe       string `json:"creeLe"`
+	ModifieLe    string `json:"modifieLe"`
 }
 
 const acteCols = `id, uai, annee, numero, emetteur, transmissible, objet, COALESCE(seance_id, 0), remplace,
 	pj_attendues, deliberation, details, COALESCE(categorie_id, 0), statut, affiche_le, affiche_mode, notes,
-	dossier, etat_demact, verse_le, publier_notifie, cree_le, modifie_le`
+	dossier, etat_demact, verse_le, publier_notifie, pj_indisponible, archive_le, archive_motif, cree_le, modifie_le`
 
 func scanActe(sc interface{ Scan(...any) error }) (*Acte, error) {
 	a := &Acte{}
 	err := sc.Scan(&a.ID, &a.UAI, &a.Annee, &a.Numero, &a.Emetteur, &a.Transmissible, &a.Objet, &a.SeanceID,
 		&a.Remplace, &a.PJAttendues, &a.Deliberation, &a.Details, &a.CategorieID, &a.Statut, &a.AfficheLe,
-		&a.AfficheMode, &a.Notes, &a.Dossier, &a.EtatDemact, &a.VerseLe, &a.PublierNotifie, &a.CreeLe, &a.ModifieLe)
+		&a.AfficheMode, &a.Notes, &a.Dossier, &a.EtatDemact, &a.VerseLe, &a.PublierNotifie, &a.PJIndisponible, &a.ArchiveLe, &a.ArchiveMotif, &a.CreeLe, &a.ModifieLe)
 	return a, err
 }
 
@@ -281,11 +288,11 @@ func InsertActe(q Q, a *Acte) error {
 		a.Details = "{}"
 	}
 	res, err := q.ExecContext(bg, `INSERT INTO actes (uai, annee, numero, emetteur, transmissible, objet, seance_id, remplace,
-		pj_attendues, deliberation, details, categorie_id, statut, affiche_le, affiche_mode, notes, dossier, etat_demact, verse_le, publier_notifie, cree_le, modifie_le)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		pj_attendues, deliberation, details, categorie_id, statut, affiche_le, affiche_mode, notes, dossier, etat_demact, verse_le, publier_notifie, pj_indisponible, archive_le, archive_motif, cree_le, modifie_le)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		a.UAI, a.Annee, a.Numero, a.Emetteur, a.Transmissible, a.Objet, nullID(a.SeanceID), a.Remplace,
 		a.PJAttendues, a.Deliberation, a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode,
-		a.Notes, a.Dossier, a.EtatDemact, a.VerseLe, a.PublierNotifie, a.CreeLe, a.ModifieLe)
+		a.Notes, a.Dossier, a.EtatDemact, a.VerseLe, a.PublierNotifie, a.PJIndisponible, a.ArchiveLe, a.ArchiveMotif, a.CreeLe, a.ModifieLe)
 	if err != nil {
 		return err
 	}
@@ -298,10 +305,10 @@ func UpdateActe(q Q, a *Acte) error {
 	a.ModifieLe = now()
 	_, err := q.ExecContext(bg, `UPDATE actes SET emetteur = ?, transmissible = ?, objet = ?, seance_id = ?, remplace = ?,
 		pj_attendues = ?, deliberation = ?, details = ?, categorie_id = ?, statut = ?, affiche_le = ?, affiche_mode = ?,
-		notes = ?, dossier = ?, etat_demact = ?, verse_le = ?, publier_notifie = ?, modifie_le = ? WHERE id = ?`,
+		notes = ?, dossier = ?, etat_demact = ?, verse_le = ?, publier_notifie = ?, pj_indisponible = ?, archive_le = ?, archive_motif = ?, modifie_le = ? WHERE id = ?`,
 		a.Emetteur, a.Transmissible, a.Objet, nullID(a.SeanceID), a.Remplace, a.PJAttendues, a.Deliberation,
 		a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode, a.Notes, a.Dossier, a.EtatDemact, a.VerseLe,
-		a.PublierNotifie, a.ModifieLe, a.ID)
+		a.PublierNotifie, a.PJIndisponible, a.ArchiveLe, a.ArchiveMotif, a.ModifieLe, a.ID)
 	return err
 }
 
@@ -320,10 +327,13 @@ type ActeResume struct {
 	SeanceDate    string `json:"seanceDate"`
 	PJAttendues   int    `json:"pjAttendues"`
 	PJPresentes   int    `json:"pjPresentes"`
-	ASonPDF       bool   `json:"aSonPdf"` // le PDF de l'acte lui-même est rangé
-	NbSuivi       int    `json:"nbSuivi"` // récépissés, accusés, bordereaux
-	Remplace      string `json:"remplace"`
-	AfficheLe     string `json:"afficheLe"`
+	// PJIndisponible : pièces jointes signalées comme non disponibles.
+	PJIndisponible bool   `json:"pjIndisponible"`
+	ArchiveLe      string `json:"archiveLe"` // acte archivé (remplacé, plus en vigueur)
+	ASonPDF        bool   `json:"aSonPdf"`   // le PDF de l'acte lui-même est rangé
+	NbSuivi        int    `json:"nbSuivi"`   // récépissés, accusés, bordereaux
+	Remplace       string `json:"remplace"`
+	AfficheLe      string `json:"afficheLe"`
 	// Titre est le titre du dossier de l'acte : l'objet, ou pour un objet
 	// générique (« Passation de conventions… ») la première ligne utile de
 	// la délibération.
@@ -345,7 +355,17 @@ type FiltreActes struct {
 	// AVerser : actes dont la durée d'utilité administrative (DUAAnnees
 	// après la fin de l'année scolaire) est écoulée, pas encore versés.
 	AVerser bool `json:"aVerser"`
+	// Archives : actes archivés (remplacés, plus en vigueur). Vide : ils sont
+	// écartés, sauf pour une séance, un dossier ou le versement aux archives ;
+	// « seuls » : eux seuls ; « tous » : avec les autres.
+	Archives string `json:"archives"`
 }
+
+// Choix du filtre Archives.
+const (
+	ArchivesSeuls = "seuls"
+	ArchivesTous  = "tous"
+)
 
 // DUAAnnees est la durée d'utilité administrative des actes, en années.
 const DUAAnnees = 10
@@ -371,7 +391,7 @@ func ListeActes(q Q, f FiltreActes) ([]ActeResume, error) {
 		(SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role = 'piece_jointe') + (SELECT COUNT(*) FROM document_liens l JOIN documents d ON d.id = l.document_id WHERE l.acte_id = a.id AND d.role = 'piece_jointe'),
 		EXISTS (SELECT 1 FROM documents d WHERE d.acte_id = a.id AND d.role = 'acte'),
 		(SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role IN ('recepisse', 'accuse_reception', 'bordereau')),
-		a.remplace, a.affiche_le, a.dossier
+		a.remplace, a.affiche_le, a.dossier, a.pj_indisponible, a.archive_le
 		FROM actes a
 		LEFT JOIN categories c ON c.id = a.categorie_id
 		LEFT JOIN seances s ON s.id = a.seance_id
@@ -412,8 +432,15 @@ func ListeActes(q Q, f FiltreActes) ([]ActeResume, error) {
 		query += " AND a.verse_le = '' AND CAST(substr(a.annee, 6, 4) AS INTEGER) + ? <= ?"
 		args = append(args, DUAAnnees, time.Now().Year())
 	}
+	switch {
+	case f.Archives == ArchivesSeuls:
+		query += " AND a.archive_le <> ''"
+	case f.Archives == ArchivesTous, f.SeanceID != 0, f.DossierID != 0, f.AVerser:
+	default:
+		query += " AND a.archive_le = ''"
+	}
 	if f.PJManquantes {
-		query += " AND a.pj_attendues > (SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role = 'piece_jointe') + (SELECT COUNT(*) FROM document_liens l JOIN documents d ON d.id = l.document_id WHERE l.acte_id = a.id AND d.role = 'piece_jointe')"
+		query += " AND a.pj_indisponible = 0 AND a.pj_attendues > (SELECT COUNT(*) FROM documents d WHERE d.acte_id = a.id AND d.role = 'piece_jointe') + (SELECT COUNT(*) FROM document_liens l JOIN documents d ON d.id = l.document_id WHERE l.acte_id = a.id AND d.role = 'piece_jointe')"
 	}
 	query += " ORDER BY a.annee DESC, CAST(a.numero AS INTEGER) DESC, a.numero DESC"
 	rows, err := q.QueryContext(bg, query, args...)
@@ -425,7 +452,7 @@ func ListeActes(q Q, f FiltreActes) ([]ActeResume, error) {
 	for rows.Next() {
 		var r ActeResume
 		if err := rows.Scan(&r.ID, &r.UAI, &r.Annee, &r.Numero, &r.Emetteur, &r.Transmissible, &r.Objet, &r.Categorie,
-			&r.Statut, &r.SeanceNumero, &r.SeanceDate, &r.PJAttendues, &r.PJPresentes, &r.ASonPDF, &r.NbSuivi, &r.Remplace, &r.AfficheLe, &r.Titre); err != nil {
+			&r.Statut, &r.SeanceNumero, &r.SeanceDate, &r.PJAttendues, &r.PJPresentes, &r.ASonPDF, &r.NbSuivi, &r.Remplace, &r.AfficheLe, &r.Titre, &r.PJIndisponible, &r.ArchiveLe); err != nil {
 			return nil, err
 		}
 		// « Actes/2025-2026/Conventions/016 - Convention… » → « Convention… »

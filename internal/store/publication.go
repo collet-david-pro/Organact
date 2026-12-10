@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"errors"
 	"strings"
 )
@@ -117,4 +118,24 @@ func EnregistrerPublication(q Q, p Publication) error {
 func OublierPublication(q Q, uai, chemin string) error {
 	_, err := q.ExecContext(bg, "DELETE FROM publications WHERE uai = ? AND chemin = ?", uai, chemin)
 	return err
+}
+
+// DerniereVersion renvoie la version la plus récente d'un document : sa
+// dernière copie (signée, version PDF…), en suivant les copies de copies ;
+// le document lui-même s'il n'en a pas.
+func DerniereVersion(q Q, id int64) (int64, error) {
+	v := id
+	for range 10 {
+		var suivant int64
+		err := q.QueryRowContext(bg, `SELECT id FROM documents WHERE role = 'derive' AND json_extract(details, '$.source') = ?
+			ORDER BY ordre DESC, id DESC LIMIT 1`, v).Scan(&suivant)
+		if errors.Is(err, sql.ErrNoRows) {
+			break
+		}
+		if err != nil {
+			return 0, err
+		}
+		v = suivant
+	}
+	return v, nil
 }

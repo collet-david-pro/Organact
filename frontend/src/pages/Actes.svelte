@@ -22,6 +22,8 @@
   let statut = $state(route.params.aVerser ? 'a_verser' : (route.params.statut ?? ''))
   let texte = $state('')
   let pjManquantes = $state(route.params.pjManquantes ?? false)
+  // Actes archivés (remplacés, plus en vigueur) : affichés seulement sur demande.
+  let archives = $state(route.params.archives ?? false)
 
   let selection = $state<Set<number>>(new Set())
   let affichageOuvert = $state(false)
@@ -34,7 +36,7 @@
   let timer: ReturnType<typeof setTimeout>
   $effect(() => {
     const aVerser = statut === 'a_verser'
-    const f = { annee, categorieId, statut: aVerser ? '' : statut, texte, pjManquantes, seanceId: 0, dossierId: 0, aVerser }
+    const f = { annee, categorieId, statut: aVerser ? '' : statut, texte, pjManquantes, seanceId: 0, dossierId: 0, aVerser, archives: archives ? 'seuls' : '' }
     void version
     clearTimeout(timer)
     timer = setTimeout(() => {
@@ -48,7 +50,7 @@
     }, texte ? 250 : 0)
   })
 
-  const filtre = $derived(annee !== '' || categorieId !== 0 || statut !== '' || texte !== '' || pjManquantes)
+  const filtre = $derived(annee !== '' || categorieId !== 0 || statut !== '' || texte !== '' || pjManquantes || archives)
   const tousCoches = $derived(actes.length > 0 && actes.every((a) => selection.has(a.id)))
   const propositionsSelection = $derived(actes.filter((a) => selection.has(a.id) && a.proposition))
 
@@ -77,7 +79,7 @@
     try {
       const aVerser = statut === 'a_verser'
       const titre = 'Registre des actes' + (annee ? ' ' + annee : '')
-      const e = await Api.ExporterRegistre({ annee, categorieId, statut: aVerser ? '' : statut, texte, pjManquantes, seanceId: 0, dossierId: 0, aVerser }, titre)
+      const e = await Api.ExporterRegistre({ annee, categorieId, statut: aVerser ? '' : statut, texte, pjManquantes, seanceId: 0, dossierId: 0, aVerser, archives: archives ? 'seuls' : '' }, titre)
       notify(`Registre enregistré dans Exports : ${e.pdf} et ${e.csv} (Excel)`)
     } catch (e) {
       notify(String(e), 'error')
@@ -157,6 +159,9 @@
   <label class="flex h-9 cursor-pointer items-center gap-2 rounded-control border border-line bg-surface px-3 text-[13px]">
     <input type="checkbox" bind:checked={pjManquantes} />PJ manquantes
   </label>
+  <label class="flex h-9 cursor-pointer items-center gap-2 rounded-control border border-line bg-surface px-3 text-[13px]" title="Actes remplacés ou qui ne sont plus en vigueur">
+    <input type="checkbox" bind:checked={archives} />Archivés
+  </label>
 </div>
 
 {#if selection.size > 0}
@@ -207,6 +212,7 @@
               {#if a.titre && a.titre !== a.objet}<p class="text-[12px] text-muted">{a.objet}</p>{/if}
               {#if a.remplace}<p class="text-[12px] text-info">Rectificatif de l'acte n° {a.remplace}</p>{/if}
               {#if !a.aSonPdf}<p class="text-[12px] text-warning">PDF de l'acte non rangé</p>{/if}
+              {#if a.archiveLe}<p class="text-[12px] text-muted">Archivé le {dateFr(a.archiveLe)}</p>{/if}
             </td>
             <td>
               <span class="badge badge-neutral" title={emetteurs[a.emetteur]}>{a.emetteur}</span>
@@ -216,7 +222,10 @@
             <td class="text-[12.5px]">{a.categorie}</td>
             <td class="text-center">
               {#if a.pjAttendues > 0 || a.pjPresentes > 0}
-                <span class="badge {a.pjPresentes < a.pjAttendues ? 'badge-warning' : 'badge-success'}" title="Pièces jointes rangées / annoncées dans l'acte">
+                <span
+                  class="badge {a.pjPresentes < a.pjAttendues && !a.pjIndisponible ? 'badge-warning' : a.pjPresentes < a.pjAttendues ? 'badge-neutral' : 'badge-success'}"
+                  title={a.pjIndisponible && a.pjPresentes < a.pjAttendues ? 'Pièces jointes manquantes signalées non disponibles' : "Pièces jointes rangées / annoncées dans l'acte"}
+                >
                   <Paperclip size={12} />{a.pjPresentes}/{Math.max(a.pjAttendues, 0)}
                 </span>
               {/if}

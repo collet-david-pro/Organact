@@ -40,11 +40,6 @@ jobs:
       - name: Go tests
         run: go test ./internal/...
 
-      # Reconnaissance de texte avec le moteur de Windows : détail affiché
-      # (langue, texte reconnu, ou test sauté si le moteur manque).
-      - name: OCR Windows
-        run: go test -v -run TestReconnaitre ./internal/ocr
-
       - name: Go vet
         run: go vet ./...
 

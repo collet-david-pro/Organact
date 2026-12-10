@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"fmt"
 	"time"
 )
@@ -12,6 +13,7 @@ type migration struct {
 	version     int
 	description string
 	sql         string
+	apres       func(tx *sql.Tx) error // reprise des données, après sql
 }
 
 var migrations = []migration{
@@ -106,7 +108,7 @@ CREATE TABLE parametres (
 	cle    TEXT PRIMARY KEY,
 	valeur TEXT NOT NULL
 );
-`},
+`, nil},
 	{2, "signataires", `
 -- Personnes dont la signature (image PNG) peut être apposée sur les PDF :
 -- le chef d'établissement, et les délégataires pendant leur délégation.
@@ -121,10 +123,10 @@ CREATE TABLE signataires (
 	valide_au  TEXT NOT NULL DEFAULT '',
 	cree_le    TEXT NOT NULL
 );
-`},
+`, nil},
 	{3, "état lu dans l'export CSV de Dém'Act", `
 ALTER TABLE actes ADD COLUMN etat_demact TEXT NOT NULL DEFAULT '';
-`},
+`, nil},
 	{4, "corbeille, pièces partagées, dossiers thématiques, versement aux archives, tampons", `
 -- Documents retirés : le fichier est déplacé dans organact_donnees/corbeille
 -- et la ligne de la table documents est conservée ici (JSON) pour restauration.
@@ -162,7 +164,7 @@ CREATE TABLE dossier_actes (
 
 ALTER TABLE actes ADD COLUMN verse_le TEXT NOT NULL DEFAULT '';
 ALTER TABLE signataires ADD COLUMN type TEXT NOT NULL DEFAULT 'signature';
-`},
+`, nil},
 	{5, "dossier public de chaque établissement", `
 -- Dossier public : copie des actes affichés et des pièces jointes cochées
 -- « publique », hors du dossier de stockage (dossier synchronisé avec Nuage,
@@ -182,15 +184,15 @@ CREATE TABLE publications (
 	publie_le TEXT NOT NULL,
 	PRIMARY KEY (uai, chemin)
 );
-`},
+`, nil},
 	{6, "publication d'un acte notifié à l'intéressé", `
 -- Un acte notifié à l'intéressé n'est jamais publié, sauf choix contraire
 -- explicite sur sa fiche.
 ALTER TABLE actes ADD COLUMN publier_notifie INTEGER NOT NULL DEFAULT 0;
-`},
+`, nil},
 	{7, "index pour l'historique et les gros volumes", `
 CREATE INDEX journal_acte ON journal(acte_id);
-`},
+`, nil},
 	{8, "reconnaissance du texte des documents scannés", `
 -- Documents passés par la reconnaissance de texte (OCR) de Windows : le texte
 -- reconnu rejoint documents_texte ; cette table évite de recommencer.
@@ -200,7 +202,53 @@ CREATE TABLE ocr (
 	message     TEXT NOT NULL DEFAULT '',
 	traite_le   TEXT NOT NULL
 );
-`},
+`, nil},
+	{9, "pièces jointes indisponibles, choix des versions publiées, actes archivés", `
+-- Acte dont les pièces jointes annoncées ne seront pas fournies : il ne
+-- figure plus parmi les actes à compléter.
+ALTER TABLE actes ADD COLUMN pj_indisponible INTEGER NOT NULL DEFAULT 0;
+
+-- Acte archivé (remplacé, plus en vigueur) : retiré du dossier public, des
+-- listes et des rappels ; il reste consultable.
+ALTER TABLE actes ADD COLUMN archive_le TEXT NOT NULL DEFAULT '';
+ALTER TABLE actes ADD COLUMN archive_motif TEXT NOT NULL DEFAULT '';
+`, publierVersionsChoisies},
+}
+
+// publierVersionsChoisies : jusqu'ici, une pièce jointe cochée « publique »
+// était publiée dans sa version la plus récente (copie signée, version PDF).
+// Désormais chaque version se coche : la coche passe sur cette version, ce
+// qui ne change rien au dossier public.
+func publierVersionsChoisies(tx *sql.Tx) error {
+	rows, err := tx.Query("SELECT id FROM documents WHERE role = 'piece_jointe' AND publique = 1")
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		v, err := DerniereVersion(tx, id)
+		if err != nil {
+			return err
+		}
+		if v != id {
+			if _, err := tx.Exec("UPDATE documents SET publique = (id = ?) WHERE id IN (?, ?)", v, id, v); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (s *Store) migrate() error {
@@ -229,6 +277,12 @@ func (s *Store) migrate() error {
 		if _, err := tx.Exec(m.sql); err != nil {
 			tx.Rollback()
 			return fmt.Errorf("migration %d (%s) : %w", m.version, m.description, err)
+		}
+		if m.apres != nil {
+			if err := m.apres(tx); err != nil {
+				tx.Rollback()
+				return fmt.Errorf("migration %d (%s) : %w", m.version, m.description, err)
+			}
 		}
 		if _, err := tx.Exec("INSERT INTO schema_version VALUES (?, ?, ?)", m.version, m.description, now()); err != nil {
 			tx.Rollback()

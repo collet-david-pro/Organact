@@ -3,6 +3,7 @@
 export type Page =
   | 'accueil'
   | 'ajout'
+  | 'pieces'
   | 'actes'
   | 'acte'
   | 'seances'
@@ -15,7 +16,7 @@ export type Page =
   | 'aide'
   | 'apropos'
 
-export type RouteParams = { acteId?: number; documentId?: number; dossierId?: number; pjManquantes?: boolean; statut?: string; aVerser?: boolean; onglet?: string; section?: string; depot?: boolean }
+export type RouteParams = { acteId?: number; documentId?: number; dossierId?: number; pjManquantes?: boolean; statut?: string; aVerser?: boolean; onglet?: string; section?: string; depot?: boolean; archives?: boolean }
 
 export const route = $state<{ page: Page; params: RouteParams }>({ page: 'accueil', params: {} })
 

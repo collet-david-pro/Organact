@@ -128,6 +128,36 @@ func TestDossierPublic(t *testing.T) {
 		t.Errorf("la copie signée doit être publiée à la place de l'original : %+v", r)
 	}
 
+	// Versions au choix : l'originale et la copie signée, ou l'originale seule.
+	if err := e.g.DefinirPiecePublique(a7.ID, pj[1].ID, true); err != nil {
+		t.Fatal(err)
+	}
+	pj7signe := dossier + "/007 - PJ 1 - Annexe budgétaire (signé).pdf"
+	e.publier()
+	if lire(t, filepath.Join(pub, filepath.FromSlash(pj7))) == "%PDF-1.7 signé" || lire(t, filepath.Join(pub, filepath.FromSlash(pj7signe))) != "%PDF-1.7 signé" {
+		t.Errorf("les deux versions doivent être publiées : %v", contenuPublic(t, pub))
+	}
+	var signee store.Document
+	docs, _ := store.DocumentsActe(e.st.DB(), a7.ID)
+	for _, d := range docs {
+		if d.Role == store.RoleDerive && sourceDe(d) == pj[1].ID {
+			signee = d
+		}
+	}
+	if err := e.g.DefinirPiecePublique(a7.ID, signee.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	e.publier()
+	if _, err := os.Stat(filepath.Join(pub, filepath.FromSlash(pj7signe))); !os.IsNotExist(err) || lire(t, filepath.Join(pub, filepath.FromSlash(pj7))) == "%PDF-1.7 signé" {
+		t.Errorf("seule l'originale doit être publiée : %v", contenuPublic(t, pub))
+	}
+	// La copie signée redevient la seule version publiée.
+	_ = e.g.DefinirPiecePublique(a7.ID, pj[1].ID, false)
+	_ = e.g.DefinirPiecePublique(a7.ID, signee.ID, true)
+	if e.publier(); lire(t, filepath.Join(pub, filepath.FromSlash(pj7))) != "%PDF-1.7 signé" {
+		t.Errorf("la copie signée seule doit reprendre le nom de la pièce : %v", contenuPublic(t, pub))
+	}
+
 	// Acte notifié à l'intéressé : pas publié.
 	e.afficher("notification", a8.ID)
 	if r = e.publier(); r.Actes != 1 {

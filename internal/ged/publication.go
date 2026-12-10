@@ -110,14 +110,24 @@ func contient(a, b string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
-// DefinirPiecePublique coche ou décoche « publique » sur une pièce jointe.
+// DefinirPiecePublique coche ou décoche « publique » sur une version d'une
+// pièce jointe : la pièce d'origine ou l'une de ses copies (signée, version
+// PDF). Chaque version cochée est publiée.
 func (g *GED) DefinirPiecePublique(acteID, documentID int64, publique bool) error {
 	q := g.st.DB()
 	d, err := store.DocumentParID(q, documentID)
 	if err != nil || d == nil {
 		return errors.Join(errors.New("document introuvable"), err)
 	}
-	if d.Role != store.RolePieceJointe {
+	racine := d
+	for i := 0; racine.Role == store.RoleDerive && i < 10; i++ {
+		src, err := store.DocumentParID(q, sourceDe(*racine))
+		if err != nil || src == nil {
+			break
+		}
+		racine = src
+	}
+	if racine.Role != store.RolePieceJointe {
 		return errors.New("seules les pièces jointes se cochent : l'acte affiché est toujours publié")
 	}
 	err = g.st.Tx(func(q store.Q) error {
@@ -179,6 +189,8 @@ func actesRemplaces(actes []*store.Acte) map[string]string {
 // publiable dit si un acte affiché va dans le dossier public ; sinon, pourquoi.
 func publiable(a *store.Acte, remplaces map[string]string) (bool, string) {
 	switch {
+	case a.ArchiveLe != "":
+		return false, "acte archivé (" + a.ArchiveMotif + ") : il n'est plus publié"
 	case a.Statut != store.StatutAffiche:
 		return false, "l'acte n'est pas encore affiché"
 	case a.AfficheMode == ModeNotification && !a.PublierNotifie:
@@ -203,18 +215,47 @@ func dossierPublicActe(a *store.Acte, categorie string) string {
 	return path.Join(a.Annee, nomSur(categorie), nomSur(numeroDossier(a.Numero)+" - "+a.Objet))
 }
 
-// versionPubliee renvoie la version d'un document à publier : sa copie signée
-// ou sa version PDF quand elle existe (la plus récente, en suivant les
-// copies de copies).
-func versionPubliee(d store.Document, derives map[int64]store.Document) store.Document {
+// copiesParSource regroupe les copies (signées, versions PDF) d'un acte par
+// document d'origine, dans l'ordre des documents.
+func copiesParSource(docs []store.Document) map[int64][]store.Document {
+	out := map[int64][]store.Document{}
+	for _, d := range docs {
+		if d.Role == store.RoleDerive {
+			if s := sourceDe(d); s != 0 {
+				out[s] = append(out[s], d)
+			}
+		}
+	}
+	return out
+}
+
+// versionPubliee renvoie la version la plus récente d'un document : sa
+// dernière copie (signée, version PDF), en suivant les copies de copies.
+func versionPubliee(d store.Document, copies map[int64][]store.Document) store.Document {
 	for range 10 {
-		r, ok := derives[d.ID]
-		if !ok {
+		c := copies[d.ID]
+		if len(c) == 0 {
 			break
 		}
-		d = r
+		d = c[len(c)-1]
 	}
 	return d
+}
+
+// versions renvoie un document suivi de toutes ses copies (copies de
+// copies comprises).
+func versions(d store.Document, copies map[int64][]store.Document) []store.Document {
+	out := []store.Document{d}
+	vu := map[int64]bool{d.ID: true}
+	for i := 0; i < len(out) && len(out) < 50; i++ {
+		for _, c := range copies[out[i].ID] {
+			if !vu[c.ID] {
+				vu[c.ID] = true
+				out = append(out, c)
+			}
+		}
+	}
+	return out
 }
 
 // planPublication calcule le contenu attendu du dossier public.
@@ -254,35 +295,49 @@ func (g *GED) planPublication(etab *store.Etablissement) ([]fichierPublic, int, 
 		if err != nil {
 			return nil, 0, err
 		}
-		derives := map[int64]store.Document{}
-		for _, d := range docs {
-			if d.Role == store.RoleDerive {
-				if s := sourceDe(d); s != 0 {
-					derives[s] = d
-				}
-			}
-		}
+		copies := copiesParSource(docs)
 		dossier := dossierPublicActe(a, cats[a.CategorieID])
 		titre := path.Base(dossier)
 		n := 0
-		for _, d := range docs {
-			var nom string
-			switch {
-			case d.Role == store.RoleActe:
-				nom = titre
-			case d.Role == store.RolePieceJointe && d.Publique:
-				nom = fmt.Sprintf("%s - PJ %d - %s", numeroDossier(a.Numero), d.Ordre, nomSur(d.Libelle))
-				piecesParActe[a.ID]++
-			default:
-				continue
-			}
-			v := versionPubliee(d, derives)
+		publier := func(v store.Document, nom string) {
 			ajouter(fichierPublic{
 				rel:    path.Join(dossier, nom+strings.ToLower(path.Ext(v.Chemin))),
 				source: v.SHA256,
 				src:    filepath.Join(g.root, filepath.FromSlash(v.Chemin)),
 			})
 			n++
+		}
+		for _, d := range docs {
+			switch d.Role {
+			case store.RoleActe:
+				// L'acte est publié dans sa version la plus récente (signée).
+				publier(versionPubliee(d, copies), titre)
+			case store.RolePieceJointe:
+				// Chaque version cochée de la pièce est publiée.
+				var choisies []store.Document
+				for _, v := range versions(d, copies) {
+					if v.Publique {
+						choisies = append(choisies, v)
+					}
+				}
+				if len(choisies) == 0 {
+					continue
+				}
+				piecesParActe[a.ID]++
+				base := fmt.Sprintf("%s - PJ %d - %s", numeroDossier(a.Numero), d.Ordre, nomSur(d.Libelle))
+				for i, v := range choisies {
+					nom := base
+					if len(choisies) > 1 && v.ID != d.ID {
+						// Plusieurs versions : « … (signé) », « … (PDF) ».
+						if suffixe := strings.TrimSpace(strings.TrimPrefix(v.Libelle, d.Libelle)); suffixe != "" && suffixe != strings.TrimSpace(v.Libelle) {
+							nom += " " + nomSur(suffixe)
+						} else {
+							nom += fmt.Sprintf(" (version %d)", i+1)
+						}
+					}
+					publier(v, nom)
+				}
+			}
 		}
 		if n > 0 {
 			publies = append(publies, a)

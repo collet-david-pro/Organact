@@ -34,13 +34,14 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 
 - **Lecture automatique** : on dépose les PDF téléchargés depuis Dém'Act, Organ'act reconnaît l'année, le numéro, la séance, l'émetteur, le vote et le nombre de pièces jointes.
 - **Rangement par catégorie** : une catégorie est proposée (Budget, Conventions, Voyages scolaires…) et chaque acte a son dossier, visible dans l'Explorateur.
-- **Pièces jointes réclamées** : le nombre annoncé dans l'acte est suivi, les actes incomplets sont signalés.
+- **Pièces jointes réclamées** : le nombre annoncé dans l'acte est suivi, les actes incomplets sont signalés ; une case « pas de pièce jointe disponible » arrête le rappel.
+- **Pièces jointes reçues à part** : un scan, une photo ou un PDF déposé dans « Rattacher des PJ » est lu, et Organ'act propose les actes incomplets qui lui correspondent.
 - **Signature des contrats** : signatures enregistrées en image, posées à la souris ; l'original n'est jamais modifié.
 - **Dossier complet en un clic** : l'acte et ses pièces dans un seul PDF, avec page de garde et sommaire.
 - **Séances et dossiers** : tous les actes d'une séance du conseil d'administration, ou d'un dossier thématique (« Voyage à Rome »), réunis en un seul PDF.
-- **Suivi de l'affichage et de la conservation** : importé, affichable, affiché ; actes à verser aux archives après dix ans.
+- **Suivi de l'affichage et de la conservation** : importé, affichable, affiché ; acte archivé quand il est remplacé ou n'est plus en vigueur ; actes à verser aux archives après dix ans.
 - **Tout se retrouve** : recherche dans le texte de tous les documents et dans les notes, sans limite de résultats ; aperçu sans quitter le logiciel.
-- **Documents scannés lisibles** : le texte des PDF scannés et des photos est reconnu par le moteur intégré à Windows, sur le poste, pour que la recherche les trouve aussi.
+- **Documents scannés lisibles** : le texte des PDF scannés et des photos est reconnu par Tesseract, moteur libre intégré au logiciel, sur le poste, pour que la recherche les trouve aussi.
 - **Sauvegarde complète en un fichier** : à garder sur une clé USB, à restaurer sur un autre poste, ou pour importer les actes d'un autre établissement.
 - **Publication en ligne, si on le souhaite** : les actes affichés sont copiés dans un dossier public (par exemple partagé avec Nuage en lecture seule), avec une affiche à QR code prête à imprimer.
 - **Historique de chaque acte** : import, pièces jointes, affichage, signature, publication, avec la date et l'heure.
@@ -54,14 +55,14 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 | **Documents reconnus** | Actes du conseil d'administration, de la commission permanente et du chef d'établissement (rectificatifs compris), récépissés de transmission, accusés de réception, bordereaux d'instruction avec décision et observations, export CSV de Dém'Act |
 | **Ajout** | Plusieurs PDF ou un dossier entier d'un coup, ou dossier de dépôt où le navigateur enregistre les téléchargements de Dém'Act, tableau récapitulatif avant enregistrement, doublons écartés, documents de suivi rattachés automatiquement à leur acte (ou mis en attente) |
 | **Rangement** | `Actes/année/catégorie/numéro - titre/`, copies en lecture seule, originaux intacts, catégories et règles de classement modifiables, plusieurs établissements possibles (cité scolaire) |
-| **Pièces jointes** | Tout format conservé ; documents Word convertis en PDF quand Microsoft Word ou LibreOffice est installé ; pièce commune à plusieurs actes rangée une seule fois ; remplacement, retrait vers une corbeille restaurable |
+| **Pièces jointes** | Tout format conservé ; page « Rattacher des PJ » pour les pièces reçues à part (lecture du texte, actes incomplets proposés) ; case « pas de pièce jointe disponible » ; documents Word convertis en PDF quand Microsoft Word ou LibreOffice est installé ; pièce commune à plusieurs actes rangée une seule fois ; remplacement, retrait vers une corbeille restaurable |
 | **PDF** | Aperçu intégré, signature, tampon de l'établissement et texte libre (copie « signée » à côté de l'original), PDF combiné d'un acte, d'une séance ou d'un dossier, avec page de garde, sommaire et signets |
 | **Séances** | Actes de chaque séance du CA et de la commission permanente, procès-verbal joint, PDF de la séance entière |
 | **Dossiers** | Regroupement d'actes autour d'un sujet, quelles que soient leur catégorie et leur année |
-| **Suivi** | Statuts importé, affichable, affiché (date et mode : affichage, publication, notification) ou classé sans suite ; notes libres ; historique daté de chaque acte ; durée de conservation de dix ans et versement aux archives |
+| **Suivi** | Statuts importé, affichable, affiché (date et mode : affichage, publication, notification) ou classé sans suite ; archivage d'un acte remplacé ou qui n'est plus en vigueur (retiré du dossier public et des listes, toujours consultable) ; notes libres ; historique daté de chaque acte ; durée de conservation de dix ans et versement aux archives |
 | **Registre** | Liste des actes (année, séance, filtres) en PDF et pour Excel |
-| **Publication** | Un dossier public par établissement, hors du dossier d'Organ'act : actes affichés (version signée quand elle existe) et pièces jointes cochées « publique », registre des actes publiés ; rectificatifs pris en compte ; mise à jour automatique ; affiche A4 et image du QR code du lien de partage |
-| **Recherche** | Texte de tous les documents, notes, sans limite de résultats ; reconnaissance du texte des PDF scannés et des images (JPEG, PNG, TIFF) en arrière-plan, avec le moteur de Windows 10 et 11 : aucun logiciel à installer, aucun envoi sur internet, documents jamais modifiés |
+| **Publication** | Un dossier public par établissement, hors du dossier d'Organ'act : actes affichés (version signée quand elle existe) et pièces jointes cochées « publique », dans la version choisie (originale, signée, ou les deux), registre des actes publiés ; rectificatifs pris en compte ; mise à jour automatique ; affiche A4 et image du QR code du lien de partage |
+| **Recherche** | Texte de tous les documents, notes, sans limite de résultats ; reconnaissance du texte des PDF scannés et des images (JPEG, PNG, TIFF) en arrière-plan, avec Tesseract intégré au logiciel (modèle français inclus) : aucun logiciel à installer, aucun envoi sur internet, documents jamais modifiés |
 | **Données** | Base locale sauvegardée à chaque ouverture, sauvegarde complète en ZIP (restauration, import d'un autre établissement), contrôle des fichiers modifiés hors du logiciel, fichier `acte.json` dans chaque dossier |
 | **Confort** | Mode clair ou sombre, accueil avec ce qui reste à faire, glisser-déposer depuis l'Explorateur, aide intégrée, mode découverte sur des actes fictifs |
 | **Installation** | Installateur sans droits administrateur (menu Démarrer, Bureau, dossier des données au choix, déplaçable ensuite depuis les Paramètres) ou version portable en ZIP ; rapidité vérifiée sur un volume simulé de dix ans d'actes (2 000 actes, 8 000 fichiers) |
@@ -211,7 +212,7 @@ gh attestation verify organact-installation.exe --repo collet-david-pro/Organact
 - **PDF.js et pdf-lib** : affichage et signature des PDF.
 - **pdfcpu et gofpdf** : PDF combinés et pages de garde.
 - **go-qrcode** : QR code de l'affiche du dossier public.
-- **Windows.Media.Ocr et Windows.Data.Pdf** (Windows 10 et 11, via go-ole) : reconnaissance du texte des documents scannés.
+- **Tesseract** (tesseract.js, WebAssembly, licence Apache 2.0) avec son modèle français : reconnaissance du texte des documents scannés, embarquée dans le logiciel.
 
 <!-- /hub:stack -->
 
@@ -273,3 +274,5 @@ git push origin v1.0.0
 ## Licence
 
 MIT — voir [LICENSE](LICENSE).
+
+Organ'act embarque Tesseract et tesseract.js (licence Apache 2.0) et le modèle français de Tesseract (licence Apache 2.0, distribué par le paquet @tesseract.js-data/fra sous licence MIT).

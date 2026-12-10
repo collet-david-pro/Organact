@@ -93,7 +93,7 @@ func (a *App) GetTableauDeBord() (*TableauDeBord, error) {
 	}
 	t := &TableauDeBord{Total: len(tous)}
 	for _, r := range tous {
-		if r.PJAttendues > r.PJPresentes {
+		if r.PJAttendues > r.PJPresentes && !r.PJIndisponible {
 			t.PJManquantes++
 		}
 		if r.Proposition != "" {

@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"organact/internal/app"
-	"organact/internal/ocr"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -33,11 +32,6 @@ func main() {
 	if bindingsOnly {
 		_ = wails.Run(&options.App{Bind: []any{app.New("")}})
 		return
-	}
-	// Processus enfant de reconnaissance de texte (voir internal/ocr) : il
-	// s'arrête avant d'ouvrir la moindre fenêtre.
-	if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], ocr.ArgOCR) {
-		os.Exit(ocr.Commande(os.Args[1:], os.Stdout))
 	}
 	baseDir := resolveBaseDir()
 	service := app.New(baseDir)

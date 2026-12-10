@@ -22,7 +22,10 @@
     "vite": "8.3.1"
   },
   "dependencies": {
+    "@tesseract.js-data/fra": "1.0.0",
     "pdf-lib": "^1.17.1",
-    "pdfjs-dist": "^5.6.205"
+    "pdfjs-dist": "^5.6.205",
+    "tesseract.js": "7.0.0",
+    "wasm-feature-detect": "1.10.1"
   }
 }

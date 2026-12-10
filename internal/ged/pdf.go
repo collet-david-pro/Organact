@@ -54,12 +54,20 @@ func (g *GED) rangerDerive(src *store.Document, data []byte, suffixeNom, suffixe
 	}
 	var id int64
 	err = g.st.Tx(func(q store.Q) error {
-		d := &store.Document{ActeID: src.ActeID, Role: store.RoleDerive, Libelle: libelle + suffixeLibelle, Ordre: src.Ordre}
+		// Une version publiée passe la main à sa nouvelle copie (signée,
+		// version PDF), qui sera publiée à sa place ; l'utilisateur peut
+		// cocher de nouveau l'originale pour publier les deux.
+		d := &store.Document{ActeID: src.ActeID, Role: store.RoleDerive, Libelle: libelle + suffixeLibelle, Ordre: src.Ordre, Publique: src.Publique}
 		if err := g.completerDocument(d, dest, path.Base(src.Chemin), hex.EncodeToString(sum[:]), string(details)); err != nil {
 			return err
 		}
 		if err := store.InsertDocument(q, d, texte); err != nil {
 			return err
+		}
+		if src.Publique {
+			if err := store.DefinirPublique(q, src.ID, false); err != nil {
+				return err
+			}
 		}
 		id = d.ID
 		return store.Journaliser(q, "derive", src.ActeID, fmt.Sprintf("%s tiré de %s : %s", path.Base(dest), path.Base(src.Chemin), description))

@@ -1,6 +1,6 @@
 <script lang="ts">
   // Structure de l'application : menu latéral, barre supérieure et page courante.
-  import { CalendarDays, CircleHelp, Sparkles, DatabaseBackup, DatabaseZap, FilePlus2, Files, FolderKanban, Info, LayoutDashboard, Moon, PenLine, Power, Settings, ShieldCheck, Sun } from '@lucide/svelte'
+  import { CalendarDays, CircleHelp, Sparkles, DatabaseBackup, DatabaseZap, FilePlus2, Files, FolderKanban, Info, LayoutDashboard, Moon, Paperclip, PenLine, Power, Settings, ShieldCheck, Sun } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { Api } from './lib/api'
   import logo from './assets/logo.svg'
@@ -20,9 +20,11 @@
   import Sauvegardes from './pages/Sauvegardes.svelte'
   import Seances from './pages/Seances.svelte'
   import Parametres from './pages/Parametres.svelte'
+  import Pieces from './pages/Pieces.svelte'
   import Signatures from './pages/Signatures.svelte'
   import PremierLancement from './pages/PremierLancement.svelte'
   import { quitterDecouverte } from './lib/decouverte'
+  import { demarrerReconnaissance } from './lib/ocr.svelte'
 
   type NavItem = { page: Page; label: string; icon: Component<{ size?: number; class?: string }> }
   const nav: { title: string; items: NavItem[] }[] = [
@@ -34,6 +36,7 @@
         { page: 'seances', label: 'Séances', icon: CalendarDays },
         { page: 'dossiers', label: 'Dossiers', icon: FolderKanban },
         { page: 'ajout', label: 'Ajouter des actes', icon: FilePlus2 },
+        { page: 'pieces', label: 'Rattacher des PJ', icon: Paperclip },
       ],
     },
     {
@@ -52,6 +55,7 @@
   const pages: Record<Page, Component> = {
     accueil: Accueil,
     ajout: Ajout,
+    pieces: Pieces,
     actes: Actes,
     acte: Acte,
     editeur: Editeur,
@@ -79,6 +83,8 @@
     aChoisir = info.aChoisir
     decouverte = info.decouverte
     installee = info.installee
+    // Lecture des documents scannés en arrière-plan, une fois la base ouverte.
+    if (!info.erreur && !info.aChoisir) demarrerReconnaissance()
   })
   // Message laissé avant un rechargement (déplacement des données).
   const message = sessionStorage.getItem('organact-message')

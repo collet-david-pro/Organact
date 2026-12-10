@@ -35,7 +35,7 @@ type Proposition struct {
 // d'après son vote, l'état lu dans l'export Dém'Act et ses documents de
 // suivi. Renvoie nil sans indice suffisant.
 func Proposer(a *store.Acte, docs []store.Document) *Proposition {
-	if a.Statut != store.StatutImporte {
+	if a.Statut != store.StatutImporte || a.ArchiveLe != "" {
 		return nil
 	}
 	var details struct {

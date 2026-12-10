@@ -284,10 +284,63 @@
   }
   const heureFr = (quand: string) => `${dateFr(quand)} à ${quand.slice(11, 16)}`
 
+  // Versions d'une pièce jointe : l'originale, puis ses copies (version PDF,
+  // copie signée), copies de copies comprises. Chacune se publie au choix.
+  type DocFiche = NonNullable<typeof fiche>['documents'][number]
+  function versionsDe(d: DocFiche): DocFiche[] {
+    const out = [d]
+    for (let i = 0; i < out.length && out.length < 20; i++) {
+      for (const x of fiche?.documents ?? []) {
+        if (x.role === 'derive' && Number(x.infos?.source) === out[i].id && !out.includes(x)) out.push(x)
+      }
+    }
+    return out
+  }
+  function libelleVersion(v: DocFiche, i: number): string {
+    if (i === 0) return /\.pdf$/i.test(v.nom) ? "Version d'origine" : `Version d'origine (${v.nom.split('.').pop()?.toUpperCase()})`
+    if (v.libelle.endsWith('(PDF)')) return 'Version PDF'
+    if (v.libelle.endsWith('(signé)')) return 'Version signée'
+    return 'Copie modifiée'
+  }
+
+  // Pièces jointes annoncées mais non disponibles : plus réclamées.
+  async function pjIndisponibles(indisponible: boolean) {
+    try {
+      await Api.DefinirPJIndisponible(id, indisponible)
+      notify(indisponible ? 'Pièces manquantes signalées non disponibles : elles ne sont plus réclamées' : 'Pièces manquantes de nouveau attendues')
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+    await charger()
+  }
+
+  // Archivage : acte remplacé ou qui n'est plus en vigueur.
+  let archivageOuvert = $state(false)
+  let motifArchivage = $state<'remplace' | 'caduc' | 'autre'>('remplace')
+  let remplacePar = $state('')
+  let autreMotif = $state('')
+  const motifChoisi = $derived(
+    motifArchivage === 'remplace'
+      ? `remplacé${remplacePar.trim() ? ` par l'acte n° ${remplacePar.trim()}` : ' par un autre acte'}`
+      : motifArchivage === 'caduc'
+        ? "n'est plus en vigueur"
+        : autreMotif.trim(),
+  )
+  async function archiver(archive: boolean) {
+    try {
+      await Api.ArchiverActe(id, archive, archive ? motifChoisi : '')
+      notify(archive ? 'Acte archivé : retiré du dossier public et des listes' : 'Acte remis en vigueur')
+      archivageOuvert = false
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+    await charger()
+  }
+
   async function basculerPublique(d: { id: number }, publique: boolean) {
     try {
       await Api.DefinirPiecePublique(id, d.id, publique)
-      notify(publique ? 'Pièce jointe publique' : 'Pièce jointe retirée du dossier public')
+      notify(publique ? 'Version publiée dans le dossier public' : 'Version retirée du dossier public')
     } catch (e) {
       notify(String(e), 'error')
     }
@@ -301,7 +354,7 @@
 
 {#if fiche}
   {@const a = fiche.acte}
-  <PageHeader title={`Acte n° ${a.numero} · ${a.annee}`} subtitle={a.objet}>
+  <PageHeader title={`Acte n° ${a.numero} · ${a.annee}${a.archiveLe ? ' (archivé)' : ''}`} subtitle={a.objet}>
     {#snippet actions()}
       <button class="btn btn-secondary" onclick={() => Api.OuvrirDossierActe(id).catch((e) => notify(String(e), 'error'))}><FolderOpen size={16} />Ouvrir le dossier</button>
       <button class="btn btn-primary" onclick={ouvrirCombine}><FileStack size={16} />PDF combiné</button>
@@ -322,12 +375,21 @@
           <div class="mb-3">
             <div class="mb-1 flex justify-between text-[12.5px]">
               <span>{fiche.pjPresentes} sur {attendues} annoncée(s) dans l'acte</span>
-              {#if manquantes > 0}<span class="font-medium text-warning">{manquantes} à fournir</span>{:else}<span class="font-medium text-success">Complet</span>{/if}
+              {#if manquantes > 0 && a.pjIndisponible}<span class="font-medium text-muted">{manquantes} non disponible(s)</span>{:else if manquantes > 0}<span class="font-medium text-warning">{manquantes} à fournir</span>{:else}<span class="font-medium text-success">Complet</span>{/if}
             </div>
             <div class="h-1.5 overflow-hidden rounded-full bg-surface-2">
-              <div class="h-full rounded-full {manquantes ? 'bg-warning' : 'bg-success'}" style="width: {Math.min(100, (fiche.pjPresentes / attendues) * 100)}%"></div>
+              <div class="h-full rounded-full {manquantes && !a.pjIndisponible ? 'bg-warning' : manquantes ? 'bg-muted' : 'bg-success'}" style="width: {Math.min(100, (fiche.pjPresentes / attendues) * 100)}%"></div>
             </div>
           </div>
+        {/if}
+        {#if manquantes > 0 || a.pjIndisponible}
+          <label class="mb-3 flex cursor-pointer items-start gap-2 text-[12.5px]">
+            <input type="checkbox" class="mt-0.5" checked={a.pjIndisponible} onchange={(ev) => pjIndisponibles(ev.currentTarget.checked)} />
+            <span>
+              Pas de pièce jointe disponible
+              <span class="block text-muted">Les pièces manquantes ne seront pas fournies : l'acte ne figure plus parmi ceux à compléter.</span>
+            </span>
+          </label>
         {/if}
         <div class="rounded-control border-2 border-dashed px-4 py-5 text-center text-[13px] {survol ? 'border-primary bg-primary-soft' : 'border-line text-muted'}">
           {#if ajoutEnCours}<Loader2 size={16} class="mr-1 inline animate-spin" />Rangement…{:else}Glissez ici les pièces jointes (PDF, images, Word…){/if}
@@ -452,6 +514,17 @@
             <button class="btn btn-ghost btn-sm justify-start" onclick={() => statut('importe')}><RotateCcw size={14} />Revenir à « importé »</button>
           {/if}
         </div>
+        <div class="border-t border-line pt-3">
+          {#if a.archiveLe}
+            <p class="flex items-center gap-1.5 font-medium"><Archive size={14} />Archivé le {dateFr(a.archiveLe)}</p>
+            <p class="text-muted">{a.archiveMotif[0]?.toUpperCase() + a.archiveMotif.slice(1)}. Il n'est plus publié ni réclamé.</p>
+            <button class="btn btn-ghost btn-sm mt-1 -ml-2" onclick={() => archiver(false)}><RotateCcw size={14} />Remettre en vigueur</button>
+          {:else}
+            <button class="btn btn-ghost btn-sm justify-start -ml-2" onclick={() => (archivageOuvert = true)} title="Acte remplacé ou qui n'est plus en vigueur">
+              <Archive size={14} />Archiver l'acte…
+            </button>
+          {/if}
+        </div>
         {#if a.verseLe}
           <div class="flex items-center justify-between border-t border-line pt-3">
             <p class="flex items-center gap-1.5"><Archive size={14} />Versé aux archives le {dateFr(a.verseLe)}</p>
@@ -493,13 +566,31 @@
               <p class="label">Pièces jointes publiques</p>
               <div class="mt-1 space-y-1.5">
                 {#each piecesJointes as d (d.id)}
-                  <label class="flex cursor-pointer items-start gap-2" title={d.lie ? 'Pièce partagée : le choix vaut pour tous les actes qui la partagent' : ''}>
-                    <input type="checkbox" class="mt-0.5" checked={d.publique} onchange={(ev) => basculerPublique(d, ev.currentTarget.checked)} />
-                    <span>PJ {d.ordre} · {d.libelle || d.nom}{#if d.lie}<span class="text-muted"> (partagée)</span>{/if}</span>
-                  </label>
+                  {@const versions = versionsDe(d)}
+                  {#if versions.length === 1}
+                    <label class="flex cursor-pointer items-start gap-2" title={d.lie ? 'Pièce partagée : le choix vaut pour tous les actes qui la partagent' : ''}>
+                      <input type="checkbox" class="mt-0.5" checked={d.publique} onchange={(ev) => basculerPublique(d, ev.currentTarget.checked)} />
+                      <span>PJ {d.ordre} · {d.libelle || d.nom}{#if d.lie}<span class="text-muted"> (partagée)</span>{/if}</span>
+                    </label>
+                  {:else}
+                    <div title={d.lie ? 'Pièce partagée : le choix vaut pour tous les actes qui la partagent' : ''}>
+                      <p>PJ {d.ordre} · {d.libelle || d.nom}{#if d.lie}<span class="text-muted"> (partagée)</span>{/if}</p>
+                      <div class="mt-1 space-y-1 pl-3">
+                        {#each versions as v, i (v.id)}
+                          <label class="flex cursor-pointer items-center gap-2 text-[12.5px]">
+                            <input type="checkbox" checked={v.publique} onchange={(ev) => basculerPublique(v, ev.currentTarget.checked)} />
+                            {libelleVersion(v, i)}
+                          </label>
+                        {/each}
+                      </div>
+                    </div>
+                  {/if}
                 {/each}
               </div>
-              <p class="hint mt-2">Ne cochez que des pièces sans données personnelles. La version signée est publiée quand elle existe.</p>
+              <p class="hint mt-2">
+                Ne cochez que des pièces sans données personnelles. Pour une pièce signée ou convertie, cochez la ou les versions à publier : l'originale, la
+                version signée, ou les deux.
+              </p>
             </div>
           {/if}
         </div>
@@ -584,6 +675,37 @@
     <button class="btn btn-primary" disabled={generation || !choix.some((c) => c.coche)} onclick={generer}>
       {#if generation}<Loader2 size={16} class="animate-spin" />Génération…{:else}<FileStack size={16} />Générer et ouvrir{/if}
     </button>
+  {/snippet}
+</Modal>
+
+<Modal bind:open={archivageOuvert} title="Archiver l'acte" subtitle="L'acte reste consultable avec ses documents, mais il est retiré du dossier public, des listes et des rappels." size="sm">
+  <div class="space-y-2 text-[13px]">
+    <label class="flex cursor-pointer items-start gap-2">
+      <input type="radio" class="mt-0.5" name="motif" checked={motifArchivage === 'remplace'} onchange={() => (motifArchivage = 'remplace')} />
+      <span class="flex-1">
+        Remplacé par un autre acte
+        {#if motifArchivage === 'remplace'}
+          <input class="input mt-1.5 h-8 text-[12.5px]" placeholder="N° de l'acte qui le remplace (facultatif)" bind:value={remplacePar} />
+        {/if}
+      </span>
+    </label>
+    <label class="flex cursor-pointer items-start gap-2">
+      <input type="radio" class="mt-0.5" name="motif" checked={motifArchivage === 'caduc'} onchange={() => (motifArchivage = 'caduc')} />
+      N'est plus en vigueur
+    </label>
+    <label class="flex cursor-pointer items-start gap-2">
+      <input type="radio" class="mt-0.5" name="motif" checked={motifArchivage === 'autre'} onchange={() => (motifArchivage = 'autre')} />
+      <span class="flex-1">
+        Autre raison
+        {#if motifArchivage === 'autre'}
+          <input class="input mt-1.5 h-8 text-[12.5px]" placeholder="Par exemple : convention résiliée" bind:value={autreMotif} />
+        {/if}
+      </span>
+    </label>
+  </div>
+  {#snippet footer()}
+    <button class="btn btn-secondary" onclick={() => (archivageOuvert = false)}>Annuler</button>
+    <button class="btn btn-primary" disabled={!motifChoisi} onclick={() => archiver(true)}><Archive size={16} />Archiver</button>
   {/snippet}
 </Modal>
 

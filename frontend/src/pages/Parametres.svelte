@@ -7,6 +7,7 @@
   import { Api, dateFr } from '../lib/api'
   import Modal from '../lib/components/Modal.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
+  import { etatOCR } from '../lib/ocr.svelte'
   import { deplacerDonnees, ouvrirAutreDossier } from '../lib/stockage'
   import { confirm, navigate, notify, route } from '../lib/state.svelte'
   import { app, classement, ged, store } from '../lib/wailsjs/go/models'
@@ -242,7 +243,12 @@
   const chargerOCR = async () => (ocr = await Api.GetOCR().catch(() => null))
   onMount(() => EventsOn('ocr', () => onglet === 'general' && void chargerOCR()))
 
-  const langueOCR = (tag: string) => (tag.toLowerCase().startsWith('fr') ? `français (${tag})` : tag)
+  // Les compteurs suivent l'avancement de la lecture en arrière-plan.
+  $effect(() => {
+    void etatOCR.faits
+    void etatOCR.enCours
+    if (onglet === 'general') void chargerOCR()
+  })
 
   async function activerOCR(actif: boolean) {
     try {
@@ -595,29 +601,27 @@
     <div class="card space-y-3 p-5 text-[13px] lg:order-last">
       <h2 class="section-title flex items-center gap-2"><ScanText size={16} />Reconnaissance du texte des documents scannés</h2>
       <p class="text-muted">
-        Un PDF scanné ou une photo n'a pas de texte : Organ'act le fait lire par le moteur de reconnaissance intégré à Windows, sur ce poste et sans internet,
-        pour que la recherche le trouve. Les documents ne sont jamais modifiés.
+        Un PDF scanné ou une photo n'a pas de texte : Organ'act le fait lire par Tesseract, moteur de reconnaissance libre intégré au logiciel (modèle
+        français inclus), sur ce poste et sans internet, pour que la recherche le trouve. Les documents ne sont jamais modifiés.
       </p>
       {#if ocr}
         <label class="flex items-center gap-2">
           <input type="checkbox" checked={ocr.actif} disabled={info?.decouverte} onchange={(e) => activerOCR(e.currentTarget.checked)} />
           Reconnaître automatiquement le texte des documents scannés
         </label>
-        {#if ocr.erreur}
-          <p class="text-warning">Indisponible : {ocr.erreur}.</p>
-        {:else if ocr.disponible}
-          <p><span class="text-muted">Moteur de Windows, langue :</span> {langueOCR(ocr.langue)}</p>
-        {:else if ocr.actif}
-          <p class="text-muted">Le moteur de Windows sera vérifié à la première reconnaissance.</p>
+        {#if etatOCR.erreur}
+          <p class="text-warning">{etatOCR.erreur[0].toUpperCase() + etatOCR.erreur.slice(1)}.</p>
         {/if}
-        {#if ocr.enCours}
-          <p class="flex items-center gap-2 text-info"><Loader2 size={14} class="animate-spin" />Reconnaissance en cours : {ocr.faits} document(s) lu(s), {ocr.aReconnaitre} restant(s).</p>
+        {#if etatOCR.enCours}
+          <p class="flex items-center gap-2 text-info">
+            <Loader2 size={14} class="shrink-0 animate-spin" /><span class="min-w-0 truncate">Lecture en cours{etatOCR.document ? ` : ${etatOCR.document}` : ''} ({ocr.aReconnaitre} restant(s))</span>
+          </p>
         {/if}
         <p class="text-muted">
           {ocr.reconnus} document(s) reconnu(s) · {ocr.aReconnaitre} en attente · {ocr.vides} sans texte lisible{ocr.echecs ? ` · ${ocr.echecs} en échec` : ''}
         </p>
         {#if info?.decouverte}<p class="hint">Indisponible en mode découverte.</p>{/if}
-        {#if ocr.echecs || ocr.erreur}
+        {#if ocr.echecs || etatOCR.erreur}
           <button class="btn btn-secondary btn-sm" onclick={relancerOCR}><RefreshCw size={14} />Réessayer</button>
         {/if}
       {/if}

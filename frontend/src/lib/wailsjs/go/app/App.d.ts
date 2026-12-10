@@ -6,6 +6,8 @@ import {classement} from '../models';
 import {store} from '../models';
 import {context} from '../models';
 
+export function ActesACompleter():Promise<Array<ged.ActeACompleter>>;
+
 export function ActiverOCR(arg1:boolean):Promise<void>;
 
 export function AjouterActeDossier(arg1:number,arg2:number):Promise<void>;
@@ -17,6 +19,10 @@ export function AjouterPiecesJointes(arg1:number,arg2:Array<string>):Promise<Arr
 export function AjouterSignataire(arg1:string,arg2:app.NouveauSignataire):Promise<string>;
 
 export function AnalyserFichiers(arg1:Array<string>):Promise<Array<app.Analyse>>;
+
+export function AnalyserPiecesRecues(arg1:Array<string>):Promise<Array<app.PieceRecue>>;
+
+export function ArchiverActe(arg1:number,arg2:boolean,arg3:string):Promise<void>;
 
 export function ChangerCategorie(arg1:number,arg2:string):Promise<void>;
 
@@ -42,6 +48,8 @@ export function ChoisirImageSignature():Promise<string>;
 
 export function ChoisirPiecesJointes():Promise<Array<string>>;
 
+export function ChoisirPiecesRecues():Promise<Array<string>>;
+
 export function CombinerActe(arg1:number,arg2:Array<number>,arg3:boolean):Promise<number>;
 
 export function ConvertirDocument(arg1:number):Promise<number>;
@@ -60,6 +68,8 @@ export function DefinirLienPublic(arg1:string,arg2:string):Promise<void>;
 
 export function DefinirMotDePasse(arg1:string,arg2:string):Promise<void>;
 
+export function DefinirPJIndisponible(arg1:number,arg2:boolean):Promise<void>;
+
 export function DefinirPiecePublique(arg1:number,arg2:number,arg3:boolean):Promise<void>;
 
 export function DefinirStockage(arg1:string):Promise<string>;
@@ -68,7 +78,11 @@ export function DemarrerDecouverte():Promise<void>;
 
 export function DeplacerStockage(arg1:string):Promise<app.Deplacement>;
 
+export function DocumentsAReconnaitre(arg1:number):Promise<app.LotOCR>;
+
 export function EnregistrerCopieModifiee(arg1:number,arg2:string,arg3:string):Promise<number>;
+
+export function EnregistrerOCR(arg1:number,arg2:number,arg3:string,arg4:string,arg5:string):Promise<boolean>;
 
 export function EnregistrerRegles(arg1:Array<classement.Regle>):Promise<void>;
 
@@ -154,6 +168,8 @@ export function PDFDossier(arg1:number):Promise<string>;
 
 export function PDFSeance(arg1:number):Promise<string>;
 
+export function ProposerActesPiece(arg1:string,arg2:string):Promise<Array<ged.ActeACompleter>>;
+
 export function PropositionsReclassement():Promise<Array<ged.Reclassement>>;
 
 export function PublierMaintenant(arg1:string):Promise<ged.RapportPublication>;
@@ -163,6 +179,8 @@ export function PublierNotifie(arg1:number,arg2:boolean):Promise<void>;
 export function Quit():Promise<void>;
 
 export function QuitterDecouverte():Promise<void>;
+
+export function RattacherPiece(arg1:string,arg2:number,arg3:string):Promise<ged.Resultat>;
 
 export function Reclasser(arg1:Array<number>):Promise<number>;
 
