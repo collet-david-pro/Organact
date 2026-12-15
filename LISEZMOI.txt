@@ -30,8 +30,11 @@ OÙ SONT LES DONNÉES ?
   Pour changer de poste, déplacez le dossier complet.
 
 CONFIDENTIALITÉ
-  Organ'act fonctionne entièrement hors ligne : il ne se connecte jamais à
-  internet. Si vous choisissez un dossier public (Paramètres > Publication),
+  Organ'act fonctionne hors ligne. Sa seule connexion à internet : au
+  démarrage, il vérifie si une nouvelle version est publiée sur GitHub et la
+  signale avec un lien (rien n'est installé automatiquement). Aucune donnée
+  n'est envoyée. Cette vérification se coupe dans Paramètres > Général.
+  Si vous choisissez un dossier public (Paramètres > Publication),
   c'est le client de synchronisation de Nuage, et non Organ'act, qui envoie
   en ligne le contenu de ce seul dossier. Tutoriel dans l'aide intégrée.
 

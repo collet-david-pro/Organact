@@ -227,8 +227,14 @@ func CreerDecouverte(racine string) error {
 				return err
 			}
 		}
-		if d.statut != store.StatutImporte {
-			if err := g.ChangerStatut(ChangeStatut{Actes: []int64{id}, Statut: d.statut, Date: d.afficheLe, Mode: d.mode}); err != nil {
+		// Sans date saisie, l'acte garde sa date d'affichage calculée à l'import.
+		switch {
+		case d.statut == store.StatutSansSuite:
+			if err := g.ArchiverActe(id, true, MotifSansSuite); err != nil {
+				return err
+			}
+		case d.afficheLe != "":
+			if err := g.ChangerStatut(ChangeStatut{Actes: []int64{id}, Date: d.afficheLe, Mode: d.mode}); err != nil {
 				return err
 			}
 		}

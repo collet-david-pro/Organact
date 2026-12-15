@@ -6,9 +6,9 @@
 
 <!-- hub:accroche -->Ranger, classer et suivre les actes administratifs d'un établissement scolaire issus de Dém'Act, hors ligne.<!-- /hub:accroche -->
 
-![Version](https://img.shields.io/badge/version-1.2.1-4f46e5)
+![Version](https://img.shields.io/badge/version-1.2.2-4f46e5)
 ![Windows](https://img.shields.io/badge/Windows-x64-0078d4)
-![Hors ligne](https://img.shields.io/badge/internet-aucun-0e8a5f)
+![Internet : vérification de version uniquement](https://img.shields.io/badge/internet-v%C3%A9rification%20de%20version%20uniquement-0e8a5f)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-667085)
 
 [Télécharger la dernière version](https://github.com/collet-david-pro/Organact/releases) ·
@@ -32,36 +32,37 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
 
 <!-- hub:fonctionnalites -->
 
-- **Lecture automatique** : on dépose les PDF téléchargés depuis Dém'Act, Organ'act reconnaît l'année, le numéro, la séance, l'émetteur, le vote et le nombre de pièces jointes.
+- **Lecture automatique** : on dépose les PDF téléchargés depuis Dém'Act, Organ'act reconnaît l'année, le numéro, la séance, l'émetteur, le vote et le nombre de pièces jointes. Les pièces jointes se déposent avec les actes : celle rangée dans le même dossier que son acte lui est rattachée, les autres attendent leur acte.
 - **Rangement par catégorie** : une catégorie est proposée (Budget, Conventions, Voyages scolaires…) et chaque acte a son dossier, visible dans l'Explorateur.
 - **Pièces jointes réclamées** : le nombre annoncé dans l'acte est suivi, les actes incomplets sont signalés ; une case « pas de pièce jointe disponible » arrête le rappel.
-- **Pièces jointes reçues à part** : un scan, une photo ou un PDF déposé dans « Rattacher des PJ » est lu, et Organ'act propose les actes incomplets qui lui correspondent.
+- **Pièces jointes reçues à part** : un scan, une photo ou un PDF déposé dans « Rattacher des PJ » est lu et attend son acte ; Organ'act propose les actes qui lui correspondent, du plus probable au moins probable, d'après leurs points communs (dossier d'origine, numéro d'acte cité, montant, date, nom, catégorie).
 - **Signature des contrats** : signatures enregistrées en image, posées à la souris ; l'original n'est jamais modifié.
-- **Dossier complet en un clic** : l'acte et ses pièces dans un seul PDF, avec page de garde et sommaire.
+- **Dossier complet en un clic** : l'acte et ses pièces dans un seul PDF, avec page de garde et sommaire, publié avec l'acte.
 - **Séances et dossiers** : tous les actes d'une séance du conseil d'administration, ou d'un dossier thématique (« Voyage à Rome »), réunis en un seul PDF.
-- **Suivi de l'affichage et de la conservation** : importé, affichable, affiché ; acte archivé quand il est remplacé ou n'est plus en vigueur ; actes à verser aux archives après dix ans.
-- **Tout se retrouve** : recherche dans le texte de tous les documents et dans les notes, sans limite de résultats ; aperçu sans quitter le logiciel.
+- **Suivi de l'affichage et de la conservation** : un acte déposé est affiché, à une date calculée (celle où il devient exécutoire) ; acte archivé quand il est remplacé, classé sans suite ou n'est plus en vigueur ; actes à verser aux archives après dix ans.
+- **Tout se retrouve** : recherche dans le texte de tous les documents et dans les notes, sans limite de résultats ; aperçu sans quitter le logiciel ; passage d'un acte au suivant sans quitter sa fiche, filtres gardés au retour sur la liste.
 - **Documents scannés lisibles** : le texte des PDF scannés et des photos est reconnu par Tesseract, moteur libre intégré au logiciel, sur le poste, pour que la recherche les trouve aussi.
 - **Sauvegarde complète en un fichier** : à garder sur une clé USB, à restaurer sur un autre poste, ou pour importer les actes d'un autre établissement.
 - **Publication en ligne, si on le souhaite** : les actes affichés sont copiés dans un dossier public (par exemple partagé avec Nuage en lecture seule), avec une affiche à QR code prête à imprimer.
 - **Historique de chaque acte** : import, pièces jointes, affichage, signature, publication, avec la date et l'heure.
 - **Mode découverte** : une quinzaine d'actes fictifs pour essayer ou faire une démonstration, sans toucher aux vrais.
-- **Hors ligne, à installer sans droits administrateur ou en version portable** : Organ'act lui-même ne se connecte jamais à internet.
+- **Hors ligne, à installer sans droits administrateur ou en version portable** : Organ'act ne se connecte à internet que pour vérifier, au démarrage, si une nouvelle version est publiée sur GitHub (option désactivable dans les Paramètres). Aucune donnée n'est envoyée.
+- **Nouvelle version signalée** : à l'ouverture, une nouvelle version publiée sur GitHub est annoncée avec un lien vers sa page ; rien n'est téléchargé ni installé automatiquement.
 
 ### En détail
 
 | | |
 |---|---|
 | **Documents reconnus** | Actes du conseil d'administration, de la commission permanente et du chef d'établissement (rectificatifs compris), récépissés de transmission, accusés de réception, bordereaux d'instruction avec décision et observations, export CSV de Dém'Act |
-| **Ajout** | Plusieurs PDF ou un dossier entier d'un coup, ou dossier de dépôt où le navigateur enregistre les téléchargements de Dém'Act, tableau récapitulatif avant enregistrement, doublons écartés, documents de suivi rattachés automatiquement à leur acte (ou mis en attente) |
+| **Ajout** | Plusieurs PDF ou un dossier entier d'un coup, ou dossier de dépôt où le navigateur enregistre les téléchargements de Dém'Act, tableau récapitulatif avant enregistrement, doublons écartés, documents de suivi rattachés automatiquement à leur acte (ou mis en attente), pièces jointes reconnues : rattachées à l'acte de leur dossier, ou mises en attente |
 | **Rangement** | `Actes/année/catégorie/numéro - titre/`, copies en lecture seule, originaux intacts, catégories et règles de classement modifiables, plusieurs établissements possibles (cité scolaire) |
-| **Pièces jointes** | Tout format conservé ; page « Rattacher des PJ » pour les pièces reçues à part (lecture du texte, actes incomplets proposés) ; case « pas de pièce jointe disponible » ; documents Word convertis en PDF quand Microsoft Word ou LibreOffice est installé ; pièce commune à plusieurs actes rangée une seule fois ; remplacement, retrait vers une corbeille restaurable |
-| **PDF** | Aperçu intégré, signature, tampon de l'établissement et texte libre (copie « signée » à côté de l'original), PDF combiné d'un acte, d'une séance ou d'un dossier, avec page de garde, sommaire et signets |
+| **Pièces jointes** | Tout format conservé ; pièces en attente de leur acte (dossier `_Pièces jointes en attente`) ; page « Rattacher des PJ » : lecture du texte, actes proposés du plus probable au moins probable d'après leurs points communs, un acte d'une autre catégorie seulement sur deux indices sûrs ; case « pas de pièce jointe disponible » ; documents Word convertis en PDF quand Microsoft Word ou LibreOffice est installé ; pièce commune à plusieurs actes rangée une seule fois ; remplacement, retrait vers une corbeille restaurable |
+| **PDF** | Aperçu intégré, signature, tampon de l'établissement et texte libre (copie « signée » à côté de l'original), PDF combiné d'un acte (publié avec lui), d'une séance ou d'un dossier, avec page de garde, sommaire et signets |
 | **Séances** | Actes de chaque séance du CA et de la commission permanente, procès-verbal joint, PDF de la séance entière |
 | **Dossiers** | Regroupement d'actes autour d'un sujet, quelles que soient leur catégorie et leur année |
-| **Suivi** | Statuts importé, affichable, affiché (date et mode : affichage, publication, notification) ou classé sans suite ; archivage d'un acte remplacé ou qui n'est plus en vigueur (retiré du dossier public et des listes, toujours consultable) ; notes libres ; historique daté de chaque acte ; durée de conservation de dix ans et versement aux archives |
+| **Suivi** | Acte affiché dès son dépôt, à une date calculée : date de séance pour un acte non transmis, + 15 jours pour un acte transmis, + 30 jours pour le budget initial (calcul désactivable : date d'import) ; date et mode (affichage, publication, notification) modifiables ; acte rejeté en séance classé sans suite ; archivage d'un acte remplacé, classé sans suite ou qui n'est plus en vigueur (retiré du dossier public et des listes, toujours consultable) ; notes libres ; historique daté de chaque acte ; durée de conservation de dix ans et versement aux archives |
 | **Registre** | Liste des actes (année, séance, filtres) en PDF et pour Excel |
-| **Publication** | Un dossier public par établissement, hors du dossier d'Organ'act : actes affichés (version signée quand elle existe) et pièces jointes cochées « publique », dans la version choisie (originale, signée, ou les deux), registre des actes publiés ; rectificatifs pris en compte ; mise à jour automatique ; affiche A4 et image du QR code du lien de partage |
+| **Publication** | Un dossier public par établissement, hors du dossier d'Organ'act : actes arrivés à leur date d'affichage (version signée quand elle existe), PDF combiné de l'acte, pièces jointes cochées « publique », dans la version choisie (originale, signée, ou les deux), registre des actes publiés ; rectificatifs pris en compte ; mise à jour automatique ; affiche A4 et image du QR code du lien de partage |
 | **Recherche** | Texte de tous les documents, notes, sans limite de résultats ; reconnaissance du texte des PDF scannés et des images (JPEG, PNG, TIFF) en arrière-plan, avec Tesseract intégré au logiciel (modèle français inclus) : aucun logiciel à installer, aucun envoi sur internet, documents jamais modifiés |
 | **Données** | Base locale sauvegardée à chaque ouverture, conversion proposée après une mise à jour (sauvegarde complète d'abord, copie de la base d'avant gardée), sauvegardes des versions précédentes converties à la restauration, sauvegarde complète en ZIP (restauration, import d'un autre établissement), contrôle des fichiers modifiés hors du logiciel, fichier `acte.json` dans chaque dossier |
 | **Confort** | Mode clair ou sombre, accueil avec ce qui reste à faire, glisser-déposer depuis l'Explorateur, aide intégrée, mode découverte sur des actes fictifs |
@@ -99,7 +100,7 @@ Les établissements scolaires (EPLE) rédigent et transmettent leurs actes dans 
     <td align="center"><img src="docs/images/app-decouverte.png" alt="Mode découverte : bandeau signalant des actes fictifs et bouton pour le quitter"><br><sub>Mode découverte</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/app-pieces.png" alt="Pièces jointes reçues à part : texte lu et actes incomplets proposés, avec les mots en commun"><br><sub>Rattacher des pièces jointes</sub></td>
+    <td align="center"><img src="docs/images/app-pieces.png" alt="Pièces jointes reçues à part : texte lu et actes proposés, avec les points communs"><br><sub>Rattacher des pièces jointes</sub></td>
     <td align="center"><img src="docs/images/app-mise-a-jour.png" alt="Écran de mise à jour : sauvegarde complète proposée avant la conversion des données"><br><sub>Mise à jour des données</sub></td>
   </tr>
 </table>
@@ -139,6 +140,8 @@ Les données sont créées dans ce dossier : `Actes` pour les documents, `organa
 
 Téléchargez les actes depuis Dém'Act, puis glissez les PDF (ou le dossier) sur **Ajouter des actes**. Vérifiez la catégorie proposée pour chacun et cliquez sur **Enregistrer**. Les récépissés, accusés de réception et bordereaux se déposent de la même façon : ils rejoignent leur acte.
 
+Les pièces jointes peuvent être déposées en même temps, dans un dossier ou en vrac. Une pièce rangée dans le même sous-dossier qu'un seul acte lui est associée d'avance ; le tableau l'indique (« même dossier que l'acte n° 12 ») et vous pouvez choisir un autre acte. Les autres pièces attendent leur acte dans la page **Rattacher des PJ** : vous pouvez ainsi fournir les pièces jointes avant d'avoir les actes.
+
 **Dossier de dépôt (facultatif)** : pour ne plus glisser les fichiers, le navigateur peut enregistrer directement les téléchargements de Dém'Act dans un dossier qu'Organ'act surveille.
 
 1. Créez un dossier réservé à cet usage, par exemple `Documents\Téléchargements Dém'Act`, en dehors du dossier d'Organ'act et des dossiers publics.
@@ -146,11 +149,11 @@ Téléchargez les actes depuis Dém'Act, puis glissez les PDF (ou le dossier) su
 3. Dans le navigateur, choisissez ce dossier comme emplacement des téléchargements (Edge ou Chrome : Paramètres › Téléchargements › Emplacement ; Firefox : Paramètres › Général › Téléchargements). Pour ne l'utiliser que pour Dém'Act, activez plutôt « Toujours demander où enregistrer les fichiers ».
 4. Téléchargez depuis Dém'Act comme d'habitude. À l'ouverture d'Organ'act, l'accueil indique les fichiers en attente : **Examiner**, vérifiez, puis **Enregistrer**.
 
-Les fichiers rangés sont déplacés dans le sous-dossier `Importés`, que vous pouvez vider quand vous voulez. Les autres (pièces jointes, documents non reconnus) restent en place.
+Les fichiers rangés (pièces jointes comprises) sont déplacés dans le sous-dossier `Importés`, que vous pouvez vider quand vous voulez.
 
 ### 3. Fournir les pièces jointes
 
-L'accueil indique les actes incomplets. Ouvrez un acte et glissez ses pièces jointes dans la zone prévue : elles sont numérotées et rangées avec lui. Pour des pièces reçues à part (scan, photo), la page **Rattacher des PJ** lit le fichier et propose les actes incomplets qui lui correspondent. Une pièce qui ne sera jamais fournie se signale sur la fiche (« Pas de pièce jointe disponible ») : l'acte n'est plus réclamé.
+L'accueil indique les actes incomplets. Ouvrez un acte et glissez ses pièces jointes dans la zone prévue : elles sont numérotées et rangées avec lui. Pour des pièces reçues à part (scan, photo), la page **Rattacher des PJ** les garde en attente, lit leur texte et propose les actes qui leur correspondent, du plus probable au moins probable, avec les points communs trouvés : même dossier d'origine, numéro de l'acte cité, montant, date, nom (entreprise, destination…), catégorie. Un acte d'une autre catégorie que la pièce n'est proposé que sur au moins deux indices sûrs, et il est signalé. Une pièce qui ne sera jamais fournie se signale sur la fiche (« Pas de pièce jointe disponible ») : l'acte n'est plus réclamé.
 
 ### 4. Signer un contrat
 
@@ -158,11 +161,21 @@ Dans **Signatures**, définissez un mot de passe puis enregistrez les signatures
 
 ### 5. Produire les PDF
 
-Sur la fiche d'un acte, **PDF combiné** réunit l'acte et ses pièces dans l'ordre choisi, avec une page de garde. La page **Séances** produit le PDF d'une séance entière (procès-verbal compris), la page **Dossiers** celui d'un dossier thématique, et le bouton **Registre** de la liste des actes le registre en PDF et pour Excel.
+Sur la fiche d'un acte, **PDF combiné** réunit l'acte et ses pièces dans l'ordre choisi, avec une page de garde. Il est publié dans le dossier public avec l'acte, et remplacé à chaque nouvelle génération ; les pièces jointes qu'il contient passent en « publique ». Si l'une d'elles est ensuite décochée, le PDF combiné est retiré du dossier public jusqu'à la génération suivante. La page **Séances** produit le PDF d'une séance entière (procès-verbal compris), la page **Dossiers** celui d'un dossier thématique, et le bouton **Registre** de la liste des actes le registre en PDF et pour Excel.
 
 ### 6. Suivre l'affichage
 
-Quand un acte apparaît dans les « Actes affichables » de Dém'Act, marquez-le **affichable**, puis **affiché** avec la date et le mode. L'accueil rappelle les actes qui restent à afficher, et ceux à verser aux archives départementales après dix ans. Un acte remplacé ou qui n'est plus en vigueur s'**archive** depuis sa fiche : il quitte le dossier public et les listes, mais reste consultable. Pour traiter un lot, cochez les actes dans la liste, puis **Changer le statut…** : importé, affichable, affiché, classé sans suite, archivé ou remis en vigueur.
+Un acte déposé est **affiché** : un acte est affiché ou archivé. Sa date d'affichage, qui est celle où il devient exécutoire, est calculée à partir de la date de séance :
+
+- acte non transmis : la date de séance ;
+- acte transmis : la date de séance + 15 jours ;
+- budget initial : la date de séance + 30 jours.
+
+Pour un acte du chef d'établissement, qui n'a pas de séance, la date de validation du récépissé de transmission sert de date de l'acte (à défaut, la date d'import). L'acte rejoint le dossier public à sa date : Organ'act vérifie les dates à chaque ouverture, et chaque jour s'il reste ouvert. L'accueil liste les prochains affichages. Sur la fiche, **Modifier la date ou le mode…** permet de saisir une autre date ou de la recalculer. Pour afficher les actes dès leur import, décochez **Calculer la date d'affichage des actes déposés** dans **Paramètres › Général**.
+
+Un acte rejeté en séance est classé sans suite (archivé). Un acte remplacé, classé sans suite ou qui n'est plus en vigueur s'**archive** depuis sa fiche : il quitte le dossier public et les listes, mais reste consultable. Pour traiter un lot, cochez les actes dans la liste, puis **Changer le statut…** : date d'affichage, classé sans suite, archivé ou remis en vigueur. L'accueil rappelle aussi les actes à verser aux archives départementales après dix ans.
+
+Sur la fiche d'un acte, **Précédent** et **Suivant** (ou Alt + flèche gauche ou droite) passent d'un acte à l'autre dans l'ordre de la liste filtrée ; en revenant sur la liste, les filtres sont toujours là.
 
 ### 7. Sauvegarder
 
@@ -183,7 +196,8 @@ Organ'act peut tenir à jour un **dossier public** : une copie des actes affich�
 
 Ce qui est publié :
 
-- chaque acte marqué **affiché**, dans sa version signée quand elle existe ; un acte notifié à l'intéressé ne l'est que si l'on coche **Publier quand même** sur sa fiche ;
+- chaque acte **affiché** dont la date d'affichage est arrivée, dans sa version signée quand elle existe ; un acte notifié à l'intéressé ne l'est que si l'on coche **Publier quand même** sur sa fiche ;
+- le **PDF combiné** de l'acte, s'il ne contient que l'acte et des pièces jointes publiques ;
 - les pièces jointes cochées **publique** sur la fiche de l'acte, et elles seules ; pour une pièce signée (ou convertie en PDF), on coche la ou les versions à publier : l'originale, la signée, ou les deux ;
 - un **registre des actes publiés** à la racine du dossier.
 
@@ -193,7 +207,7 @@ Un acte annulé et remplacé par un rectificatif affiché est retiré, de même 
 
 ## 🔒 Confidentialité
 
-Organ'act ne se connecte jamais à internet et n'envoie aucune donnée. La publication en ligne, facultative, passe par le client de synchronisation de Nuage, qui envoie le seul contenu du dossier public. Les documents restent dans le dossier choisi, sur le poste. Les fichiers d'origine ne sont jamais modifiés : le logiciel en range une copie. Si un fichier est modifié, déplacé ou supprimé dans l'Explorateur, la page **Contrôle du dossier** le signale et propose une réparation.
+Organ'act ne se connecte à internet que pour vérifier, au démarrage, si une nouvelle version est publiée sur GitHub (option désactivable dans **Paramètres › Général**) : une seule demande de lecture à GitHub, qui ne voit que l'adresse IP du poste. Aucune donnée n'est envoyée. Une nouvelle version est seulement signalée, avec un lien : rien n'est téléchargé ni installé automatiquement. La publication en ligne, facultative, passe par le client de synchronisation de Nuage, qui envoie le seul contenu du dossier public. Les documents restent dans le dossier choisi, sur le poste. Les fichiers d'origine ne sont jamais modifiés : le logiciel en range une copie. Si un fichier est modifié, déplacé ou supprimé dans l'Explorateur, la page **Contrôle du dossier** le signale et propose une réparation.
 
 ### Vérifier l'origine des fichiers
 
@@ -258,8 +272,8 @@ node docs/captures/capture.mjs
 Publication : un tag `v*` lance la compilation Windows (exécutable portable et installateur) et crée la release GitHub.
 
 ```sh
-git tag v1.2.1
-git push origin v1.2.1
+git tag v1.2.2
+git push origin v1.2.2
 ```
 
 | Dossier | Rôle |

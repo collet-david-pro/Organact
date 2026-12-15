@@ -30,10 +30,6 @@ export function AnalyserFichiers(arg1) {
   return window['go']['app']['App']['AnalyserFichiers'](arg1);
 }
 
-export function AnalyserPiecesRecues(arg1) {
-  return window['go']['app']['App']['AnalyserPiecesRecues'](arg1);
-}
-
 export function ArchiverActe(arg1, arg2, arg3) {
   return window['go']['app']['App']['ArchiverActe'](arg1, arg2, arg3);
 }
@@ -48,6 +44,10 @@ export function ChangerCategorie(arg1, arg2) {
 
 export function ChangerStatut(arg1) {
   return window['go']['app']['App']['ChangerStatut'](arg1);
+}
+
+export function ChercherNouvelleVersion() {
+  return window['go']['app']['App']['ChercherNouvelleVersion']();
 }
 
 export function ChoisirArchive() {
@@ -118,6 +118,10 @@ export function CreerQRCode(arg1) {
   return window['go']['app']['App']['CreerQRCode'](arg1);
 }
 
+export function DefinirCalculAffichage(arg1) {
+  return window['go']['app']['App']['DefinirCalculAffichage'](arg1);
+}
+
 export function DefinirDossierDepot(arg1) {
   return window['go']['app']['App']['DefinirDossierDepot'](arg1);
 }
@@ -144,6 +148,10 @@ export function DefinirPiecePublique(arg1, arg2, arg3) {
 
 export function DefinirStockage(arg1) {
   return window['go']['app']['App']['DefinirStockage'](arg1);
+}
+
+export function DefinirVerificationVersion(arg1) {
+  return window['go']['app']['App']['DefinirVerificationVersion'](arg1);
 }
 
 export function DemarrerDecouverte() {
@@ -186,6 +194,10 @@ export function GetAppInfo() {
   return window['go']['app']['App']['GetAppInfo']();
 }
 
+export function GetCalculAffichage() {
+  return window['go']['app']['App']['GetCalculAffichage']();
+}
+
 export function GetCategories() {
   return window['go']['app']['App']['GetCategories']();
 }
@@ -224,6 +236,10 @@ export function GetReglesClassement() {
 
 export function GetTableauDeBord() {
   return window['go']['app']['App']['GetTableauDeBord']();
+}
+
+export function GetVerificationVersion() {
+  return window['go']['app']['App']['GetVerificationVersion']();
 }
 
 export function Importer(arg1) {
@@ -272,6 +288,10 @@ export function ListeSignataires() {
 
 export function MarquerVerses(arg1, arg2) {
   return window['go']['app']['App']['MarquerVerses'](arg1, arg2);
+}
+
+export function MettrePiecesEnAttente(arg1) {
+  return window['go']['app']['App']['MettrePiecesEnAttente'](arg1);
 }
 
 export function ModifierDossier(arg1, arg2, arg3) {
@@ -326,6 +346,10 @@ export function OuvrirExport(arg1) {
   return window['go']['app']['App']['OuvrirExport'](arg1);
 }
 
+export function OuvrirNouvelleVersion(arg1) {
+  return window['go']['app']['App']['OuvrirNouvelleVersion'](arg1);
+}
+
 export function PDFDossier(arg1) {
   return window['go']['app']['App']['PDFDossier'](arg1);
 }
@@ -334,8 +358,8 @@ export function PDFSeance(arg1) {
   return window['go']['app']['App']['PDFSeance'](arg1);
 }
 
-export function ProposerActesPiece(arg1, arg2) {
-  return window['go']['app']['App']['ProposerActesPiece'](arg1, arg2);
+export function PiecesEnAttente() {
+  return window['go']['app']['App']['PiecesEnAttente']();
 }
 
 export function PropositionsReclassement() {
@@ -358,8 +382,8 @@ export function QuitterDecouverte() {
   return window['go']['app']['App']['QuitterDecouverte']();
 }
 
-export function RattacherPiece(arg1, arg2, arg3) {
-  return window['go']['app']['App']['RattacherPiece'](arg1, arg2, arg3);
+export function RattacherPieceEnAttente(arg1, arg2) {
+  return window['go']['app']['App']['RattacherPieceEnAttente'](arg1, arg2);
 }
 
 export function Reclasser(arg1) {
@@ -436,6 +460,10 @@ export function SupprimerCategorie(arg1, arg2) {
 
 export function SupprimerDossier(arg1) {
   return window['go']['app']['App']['SupprimerDossier'](arg1);
+}
+
+export function SupprimerPieceEnAttente(arg1) {
+  return window['go']['app']['App']['SupprimerPieceEnAttente'](arg1);
 }
 
 export function SupprimerSignataire(arg1, arg2) {

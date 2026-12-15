@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"time"
 
 	"organact/internal/ged"
 	"organact/internal/store"
@@ -23,59 +24,25 @@ func (a *App) Importer(demandes []ged.Demande) ([]ged.Resultat, error) {
 	return res, nil
 }
 
-// StatutAConfirmer est un filtre de la liste : les actes pour lesquels
-// Organ'act propose un statut que l'utilisateur n'a pas encore confirmé.
-const StatutAConfirmer = "a_confirmer"
-
-// ListeActes renvoie les actes selon le filtre, avec la proposition de
-// statut de chacun.
+// ListeActes renvoie les actes selon le filtre.
 func (a *App) ListeActes(f store.FiltreActes) ([]store.ActeResume, error) {
 	if a.st == nil {
 		return nil, errBase
 	}
-	aConfirmer := f.Statut == StatutAConfirmer
-	if aConfirmer {
-		f.Statut = store.StatutImporte
-	}
-	liste, err := store.ListeActes(a.st.DB(), f)
-	if err != nil {
-		return nil, err
-	}
-	out := liste[:0]
-	for _, r := range liste {
-		if r.Statut == store.StatutImporte {
-			if p, err := a.proposition(r.ID); err == nil && p != nil {
-				r.Proposition, r.PropositionRaison = p.Statut, p.Raison
-			}
-		}
-		if !aConfirmer || r.Proposition != "" {
-			out = append(out, r)
-		}
-	}
-	return out, nil
-}
-
-func (a *App) proposition(acteID int64) (*ged.Proposition, error) {
-	q := a.st.DB()
-	acte, err := store.ActeParID(q, acteID)
-	if err != nil || acte == nil {
-		return nil, err
-	}
-	docs, err := store.DocumentsActe(q, acteID)
-	if err != nil {
-		return nil, err
-	}
-	return ged.Proposer(acte, docs), nil
+	return store.ListeActes(a.st.DB(), f)
 }
 
 // TableauDeBord résume l'état des actes pour l'accueil.
 type TableauDeBord struct {
-	Total        int      `json:"total"`
-	PJManquantes int      `json:"pjManquantes"`
-	AConfirmer   int      `json:"aConfirmer"` // statut proposé, non confirmé
-	AAfficher    int      `json:"aAfficher"`  // affichables pas encore affichés
-	AVerser      int      `json:"aVerser"`    // durée de conservation écoulée
-	Annees       []string `json:"annees"`
+	Total        int `json:"total"`
+	PJManquantes int `json:"pjManquantes"`
+	// AVenir : actes affichés dont la date n'est pas encore arrivée (pas
+	// encore publiés).
+	AVenir int `json:"aVenir"`
+	// PJEnAttente : pièces jointes en attente de leur acte.
+	PJEnAttente int      `json:"pjEnAttente"`
+	AVerser     int      `json:"aVerser"` // durée de conservation écoulée
+	Annees      []string `json:"annees"`
 	// DerniereSauvegarde : date de la dernière sauvegarde complète ("" : jamais).
 	DerniereSauvegarde string `json:"derniereSauvegarde"`
 	// Anomalies : écarts relevés par le dernier contrôle d'intégrité (-1 : pas encore contrôlé).
@@ -92,19 +59,20 @@ func (a *App) GetTableauDeBord() (*TableauDeBord, error) {
 		return nil, err
 	}
 	t := &TableauDeBord{Total: len(tous)}
+	aujourdhui := time.Now().Format("2006-01-02")
 	for _, r := range tous {
 		if r.PJAttendues > r.PJPresentes && !r.PJIndisponible {
 			t.PJManquantes++
 		}
-		if r.Proposition != "" {
-			t.AConfirmer++
-		}
-		if r.Statut == store.StatutAffichable {
-			t.AAfficher++
+		if r.AfficheLe > aujourdhui {
+			t.AVenir++
 		}
 	}
 	if l, err := store.ListeActes(a.st.DB(), store.FiltreActes{AVerser: true}); err == nil {
 		t.AVerser = len(l)
+	}
+	if l, err := store.PiecesEnAttente(a.st.DB()); err == nil {
+		t.PJEnAttente = len(l)
 	}
 	t.DerniereSauvegarde = a.ged.DerniereSauvegardeComplete()
 	t.Anomalies = -1
@@ -139,15 +107,14 @@ func (a *App) ImporterExportCSV(chemin string) (*ged.RapportExport, error) {
 
 // Fiche est le détail d'un acte.
 type Fiche struct {
-	Acte          store.Acte       `json:"acte"`
-	Categorie     string           `json:"categorie"`
-	Seance        *store.Seance    `json:"seance"`
-	Etablissement string           `json:"etablissement"`
-	Details       map[string]any   `json:"details"`
-	Documents     []DocumentFiche  `json:"documents"`
-	PJPresentes   int              `json:"pjPresentes"`
-	Proposition   *ged.Proposition `json:"proposition"`
-	Dossiers      []store.Dossier  `json:"dossiers"`
+	Acte          store.Acte      `json:"acte"`
+	Categorie     string          `json:"categorie"`
+	Seance        *store.Seance   `json:"seance"`
+	Etablissement string          `json:"etablissement"`
+	Details       map[string]any  `json:"details"`
+	Documents     []DocumentFiche `json:"documents"`
+	PJPresentes   int             `json:"pjPresentes"`
+	Dossiers      []store.Dossier `json:"dossiers"`
 	// Publication : présence de l'acte dans le dossier public.
 	Publication *ged.PublicationActe `json:"publication"`
 	// Historique : opérations du journal portant sur l'acte, de la plus récente à la plus ancienne.
@@ -204,7 +171,6 @@ func (a *App) FicheActe(id int64) (*Fiche, error) {
 			f.PJPresentes++
 		}
 	}
-	f.Proposition = ged.Proposer(acte, docs)
 	f.Dossiers, _ = store.DossiersActe(q, id)
 	f.Publication, _ = a.ged.StatutPublication(id)
 	if f.Historique, err = store.JournalActe(q, id); err != nil {

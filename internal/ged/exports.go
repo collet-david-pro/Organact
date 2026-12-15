@@ -177,7 +177,18 @@ func (g *GED) Registre(f store.FiltreActes, titre string) (csvPath, pdfPath stri
 	for i, j := 0, len(actes)-1; i < j; i, j = i+1, j-1 {
 		actes[i], actes[j] = actes[j], actes[i]
 	}
-	statuts := map[string]string{"importe": "Importé", "affichable": "Affichable", "affiche": "Affiché", "sans_suite": "Classé sans suite"}
+	aujourdhui := time.Now().Format("2006-01-02")
+	statutDe := func(a store.ActeResume) string {
+		switch {
+		case a.ArchiveLe != "":
+			return "Archivé"
+		case a.AfficheLe > aujourdhui:
+			return "À afficher"
+		case a.AfficheLe != "":
+			return "Affiché"
+		}
+		return ""
+	}
 	dateFr := func(iso string) string {
 		if t, err := time.Parse("2006-01-02", iso); err == nil {
 			return t.Format("02/01/2006")
@@ -208,12 +219,12 @@ func (g *GED) Registre(f store.FiltreActes, titre string) (csvPath, pdfPath stri
 		if a.Titre != "" && a.Titre != a.Objet {
 			objet = a.Titre + " (" + a.Objet + ")"
 		}
-		statut := statuts[a.Statut]
-		if a.Statut == store.StatutAffiche && a.AfficheLe != "" {
+		statut := statutDe(a)
+		if a.ArchiveLe == "" && a.AfficheLe != "" {
 			statut += " le " + dateFr(a.AfficheLe)
 		}
 		_ = w.Write([]string{a.Annee, a.Numero, a.Emetteur, tr, a.Objet, a.Titre, seance, dateFr(a.SeanceDate), a.Categorie,
-			fmt.Sprint(max(a.PJAttendues, 0)), fmt.Sprint(a.PJPresentes), statuts[a.Statut], dateFr(a.AfficheLe), ""})
+			fmt.Sprint(max(a.PJAttendues, 0)), fmt.Sprint(a.PJPresentes), statutDe(a), dateFr(a.AfficheLe), ""})
 		sd := seance
 		if sd != "" && a.SeanceDate != "" {
 			sd = "n° " + seance + " du " + dateFr(a.SeanceDate)

@@ -1,8 +1,9 @@
 <script lang="ts">
   // Paramètres : catégories (les dossiers suivent), règles de classement,
   // établissements, dossier public, dossier de stockage, dossier de dépôt des
-  // téléchargements, reconnaissance de texte et sauvegardes de la base.
-  import { ArrowDown, ArrowUp, BookOpen, Building2, DatabaseBackup, FlaskConical, FolderDown, FolderInput, FolderOpen, Globe, Loader2, Plus, Printer, QrCode, RefreshCw, RotateCcw, Save, ScanText, Shuffle, Tags, Trash2, TriangleAlert, Wand2, X } from '@lucide/svelte'
+  // téléchargements, date d'affichage des actes, reconnaissance de texte et
+  // sauvegardes de la base.
+  import { ArrowDown, ArrowUp, BookOpen, Building2, DatabaseBackup, FlaskConical, FolderDown, FolderInput, FolderOpen, Globe, Loader2, Megaphone, Plus, Printer, QrCode, RefreshCw, RotateCcw, Save, ScanText, Shuffle, Tags, Trash2, TriangleAlert, Wand2, X } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { Api, dateFr } from '../lib/api'
   import Modal from '../lib/components/Modal.svelte'
@@ -239,6 +240,28 @@
   let moteur = $state('')
   let depot = $state<app.EtatDepot | null>(null)
   let ocr = $state<app.EtatOCR | null>(null)
+  let calculAffichage = $state<boolean | null>(null)
+  let verifierVersion = $state<boolean | null>(null)
+
+  async function definirVerificationVersion(actif: boolean) {
+    try {
+      await Api.DefinirVerificationVersion(actif)
+      notify(actif ? "Nouvelle version cherchée à l'ouverture" : "Plus aucune connexion à internet à l'ouverture")
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+    verifierVersion = await Api.GetVerificationVersion().catch(() => null)
+  }
+
+  async function definirCalculAffichage(actif: boolean) {
+    try {
+      await Api.DefinirCalculAffichage(actif)
+      notify(actif ? "Date d'affichage calculée pour les actes déposés" : "Actes déposés affichés à leur date d'import")
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+    calculAffichage = await Api.GetCalculAffichage().catch(() => null)
+  }
 
   const chargerOCR = async () => (ocr = await Api.GetOCR().catch(() => null))
   onMount(() => EventsOn('ocr', () => onglet === 'general' && void chargerOCR()))
@@ -275,6 +298,8 @@
     sauvegardes = await Api.ListeSauvegardes()
     moteur = await Api.GetMoteurConversion()
     depot = await Api.GetDepot().catch(() => null)
+    calculAffichage = await Api.GetCalculAffichage().catch(() => null)
+    verifierVersion = await Api.GetVerificationVersion().catch(() => null)
     await chargerOCR()
   }
 
@@ -571,7 +596,20 @@
         <p class="label">Conversion des documents Word</p>
         <p>{moteur ? `Avec ${moteur}` : 'Indisponible : ni Microsoft Word ni LibreOffice sur ce poste'}</p>
       </div>
-      <div class="border-t border-line pt-3"><p class="label">Version</p><p>{info?.version}</p></div>
+      <div class="border-t border-line pt-3">
+        <p class="label">Version</p>
+        <p>{info?.version}</p>
+        {#if verifierVersion !== null}
+          <label class="mt-2 flex items-center gap-2">
+            <input type="checkbox" checked={verifierVersion} onchange={(e) => definirVerificationVersion(e.currentTarget.checked)} />
+            Signaler à l'ouverture une nouvelle version publiée sur GitHub
+          </label>
+          <p class="hint">
+            Seule connexion à internet d'Organ'act : une demande de lecture à GitHub, sans aucune donnée de l'établissement ni des actes. La nouvelle version
+            est signalée avec un lien ; rien n'est téléchargé ni installé automatiquement.
+          </p>
+        {/if}
+      </div>
     </div>
     <div class="card space-y-3 p-5 text-[13px] lg:order-last">
       <h2 class="section-title flex items-center gap-2"><FolderDown size={16} />Dossier de dépôt des téléchargements</h2>
@@ -597,6 +635,21 @@
         {#if info?.decouverte}<p class="hint">Indisponible en mode découverte.</p>{/if}
       {/if}
       <button class="cursor-pointer text-[12.5px] text-primary hover:underline" onclick={() => navigate('aide', { section: 'depot' })}>Voir le tutoriel</button>
+    </div>
+    <div class="card space-y-3 p-5 text-[13px] lg:order-last">
+      <h2 class="section-title flex items-center gap-2"><Megaphone size={16} />Date d'affichage des actes</h2>
+      <p class="text-muted">
+        Un acte déposé est affiché. Sa date d'affichage, qui est celle où il devient exécutoire, est calculée d'après la date de séance : le jour même pour un
+        acte non transmis, 15 jours après pour un acte transmis, 30 jours après pour le budget initial. Pour un acte du chef d'établissement, la date de
+        validation du récépissé de transmission sert de date de l'acte. L'acte rejoint le dossier public à cette date, vérifiée à chaque ouverture d'Organ'act.
+      </p>
+      {#if calculAffichage !== null}
+        <label class="flex items-center gap-2">
+          <input type="checkbox" checked={calculAffichage} onchange={(e) => definirCalculAffichage(e.currentTarget.checked)} />
+          Calculer la date d'affichage des actes déposés
+        </label>
+        <p class="hint">Décoché : l'acte est affiché à sa date d'import et publié tout de suite. Les actes déjà présents gardent leur date ; elle se modifie sur la fiche de chaque acte.</p>
+      {/if}
     </div>
     <div class="card space-y-3 p-5 text-[13px] lg:order-last">
       <h2 class="section-title flex items-center gap-2"><ScanText size={16} />Reconnaissance du texte des documents scannés</h2>

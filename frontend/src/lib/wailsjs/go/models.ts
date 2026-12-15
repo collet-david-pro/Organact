@@ -1,5 +1,19 @@
 export namespace app {
 	
+	export class ChoixActe {
+	    cle: string;
+	    libelle: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ChoixActe(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.cle = source["cle"];
+	        this.libelle = source["libelle"];
+	    }
+	}
 	export class Analyse {
 	    chemin: string;
 	    nomFichier: string;
@@ -24,6 +38,9 @@ export namespace app {
 	    doublon: boolean;
 	    alertes: string[];
 	    erreur: string;
+	    acte: string;
+	    association: string;
+	    actesDossier: ChoixActe[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Analyse(source);
@@ -54,7 +71,28 @@ export namespace app {
 	        this.doublon = source["doublon"];
 	        this.alertes = source["alertes"];
 	        this.erreur = source["erreur"];
+	        this.acte = source["acte"];
+	        this.association = source["association"];
+	        this.actesDossier = this.convertValues(source["actesDossier"], ChoixActe);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class AppInfo {
 	    version: string;
@@ -100,6 +138,7 @@ export namespace app {
 	        this.protegee = source["protegee"];
 	    }
 	}
+	
 	export class Deplacement {
 	    dossier: string;
 	    reste: string;
@@ -270,7 +309,6 @@ export namespace app {
 	    details: Record<string, any>;
 	    documents: DocumentFiche[];
 	    pjPresentes: number;
-	    proposition?: ged.Proposition;
 	    dossiers: store.Dossier[];
 	    publication?: ged.PublicationActe;
 	    historique: store.EntreeJournal[];
@@ -288,7 +326,6 @@ export namespace app {
 	        this.details = source["details"];
 	        this.documents = this.convertValues(source["documents"], DocumentFiche);
 	        this.pjPresentes = source["pjPresentes"];
-	        this.proposition = this.convertValues(source["proposition"], ged.Proposition);
 	        this.dossiers = this.convertValues(source["dossiers"], store.Dossier);
 	        this.publication = this.convertValues(source["publication"], ged.PublicationActe);
 	        this.historique = this.convertValues(source["historique"], store.EntreeJournal);
@@ -366,47 +403,19 @@ export namespace app {
 	        this.type = source["type"];
 	    }
 	}
-	export class PieceRecue {
-	    jeton: string;
-	    nom: string;
-	    ext: string;
-	    taille: number;
-	    texte: string;
-	    aLire: boolean;
-	    propositions: ged.ActeACompleter[];
+	export class NouvelleVersion {
+	    version: string;
+	    adresse: string;
 	
 	    static createFrom(source: any = {}) {
-	        return new PieceRecue(source);
+	        return new NouvelleVersion(source);
 	    }
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.jeton = source["jeton"];
-	        this.nom = source["nom"];
-	        this.ext = source["ext"];
-	        this.taille = source["taille"];
-	        this.texte = source["texte"];
-	        this.aLire = source["aLire"];
-	        this.propositions = this.convertValues(source["propositions"], ged.ActeACompleter);
+	        this.version = source["version"];
+	        this.adresse = source["adresse"];
 	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
 	}
 	export class Sauvegarde {
 	    nom: string;
@@ -427,8 +436,8 @@ export namespace app {
 	export class TableauDeBord {
 	    total: number;
 	    pjManquantes: number;
-	    aConfirmer: number;
-	    aAfficher: number;
+	    aVenir: number;
+	    pjEnAttente: number;
 	    aVerser: number;
 	    annees: string[];
 	    derniereSauvegarde: string;
@@ -442,8 +451,8 @@ export namespace app {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.total = source["total"];
 	        this.pjManquantes = source["pjManquantes"];
-	        this.aConfirmer = source["aConfirmer"];
-	        this.aAfficher = source["aAfficher"];
+	        this.aVenir = source["aVenir"];
+	        this.pjEnAttente = source["pjEnAttente"];
 	        this.aVerser = source["aVerser"];
 	        this.annees = source["annees"];
 	        this.derniereSauvegarde = source["derniereSauvegarde"];
@@ -551,6 +560,9 @@ export namespace ged {
 	    manquantes: number;
 	    score: number;
 	    motsCommuns: string[];
+	    categorie: string;
+	    raisons: string[];
+	    autreCategorie: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ActeACompleter(source);
@@ -566,6 +578,9 @@ export namespace ged {
 	        this.manquantes = source["manquantes"];
 	        this.score = source["score"];
 	        this.motsCommuns = source["motsCommuns"];
+	        this.categorie = source["categorie"];
+	        this.raisons = source["raisons"];
+	        this.autreCategorie = source["autreCategorie"];
 	    }
 	}
 	export class Anomalie {
@@ -599,6 +614,7 @@ export namespace ged {
 	    statut: string;
 	    date: string;
 	    mode: string;
+	    calculer: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ChangeStatut(source);
@@ -610,11 +626,14 @@ export namespace ged {
 	        this.statut = source["statut"];
 	        this.date = source["date"];
 	        this.mode = source["mode"];
+	        this.calculer = source["calculer"];
 	    }
 	}
 	export class Demande {
 	    chemin: string;
 	    categorie: string;
+	    pieceJointe: boolean;
+	    acte: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Demande(source);
@@ -624,6 +643,8 @@ export namespace ged {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.chemin = source["chemin"];
 	        this.categorie = source["categorie"];
+	        this.pieceJointe = source["pieceJointe"];
+	        this.acte = source["acte"];
 	    }
 	}
 	export class LigneAbsente {
@@ -688,25 +709,49 @@ export namespace ged {
 		    return a;
 		}
 	}
-	export class Proposition {
-	    statut: string;
-	    raison: string;
+	export class PieceEnAttente {
+	    document: store.Document;
+	    nom: string;
+	    texte: string;
+	    propositions: ActeACompleter[];
 	
 	    static createFrom(source: any = {}) {
-	        return new Proposition(source);
+	        return new PieceEnAttente(source);
 	    }
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.statut = source["statut"];
-	        this.raison = source["raison"];
+	        this.document = this.convertValues(source["document"], store.Document);
+	        this.nom = source["nom"];
+	        this.texte = source["texte"];
+	        this.propositions = this.convertValues(source["propositions"], ActeACompleter);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class PublicationActe {
 	    active: boolean;
 	    publie: boolean;
 	    raison: string;
 	    dossier: string;
+	    combine: boolean;
+	    combineRaison: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new PublicationActe(source);
@@ -718,6 +763,8 @@ export namespace ged {
 	        this.publie = source["publie"];
 	        this.raison = source["raison"];
 	        this.dossier = source["dossier"];
+	        this.combine = source["combine"];
+	        this.combineRaison = source["combineRaison"];
 	    }
 	}
 	export class RapportExport {
@@ -725,6 +772,7 @@ export namespace ged {
 	    misAJour: number;
 	    absents: LigneAbsente[];
 	    ambigus: number;
+	    sansSuite: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new RapportExport(source);
@@ -736,6 +784,7 @@ export namespace ged {
 	        this.misAJour = source["misAJour"];
 	        this.absents = this.convertValues(source["absents"], LigneAbsente);
 	        this.ambigus = source["ambigus"];
+	        this.sansSuite = source["sansSuite"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -906,6 +955,7 @@ export namespace store {
 	    statut: string;
 	    afficheLe: string;
 	    afficheMode: string;
+	    afficheCalcul: string;
 	    notes: string;
 	    dossier: string;
 	    etatDemact: string;
@@ -939,6 +989,7 @@ export namespace store {
 	        this.statut = source["statut"];
 	        this.afficheLe = source["afficheLe"];
 	        this.afficheMode = source["afficheMode"];
+	        this.afficheCalcul = source["afficheCalcul"];
 	        this.notes = source["notes"];
 	        this.dossier = source["dossier"];
 	        this.etatDemact = source["etatDemact"];
@@ -972,8 +1023,6 @@ export namespace store {
 	    remplace: string;
 	    afficheLe: string;
 	    titre: string;
-	    proposition: string;
-	    propositionRaison: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new ActeResume(source);
@@ -1001,8 +1050,6 @@ export namespace store {
 	        this.remplace = source["remplace"];
 	        this.afficheLe = source["afficheLe"];
 	        this.titre = source["titre"];
-	        this.proposition = source["proposition"];
-	        this.propositionRaison = source["propositionRaison"];
 	    }
 	}
 	export class Categorie {
@@ -1035,6 +1082,48 @@ export namespace store {
 	        this.de = source["de"];
 	        this.vers = source["vers"];
 	        this.copie = source["copie"];
+	    }
+	}
+	export class Document {
+	    id: number;
+	    acteId: number;
+	    seanceId: number;
+	    ref: string;
+	    role: string;
+	    libelle: string;
+	    ordre: number;
+	    chemin: string;
+	    nomOrigine: string;
+	    sha256: string;
+	    taille: number;
+	    fichierModifieLe: string;
+	    details: string;
+	    importeLe: string;
+	    publique: boolean;
+	    lie: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Document(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.acteId = source["acteId"];
+	        this.seanceId = source["seanceId"];
+	        this.ref = source["ref"];
+	        this.role = source["role"];
+	        this.libelle = source["libelle"];
+	        this.ordre = source["ordre"];
+	        this.chemin = source["chemin"];
+	        this.nomOrigine = source["nomOrigine"];
+	        this.sha256 = source["sha256"];
+	        this.taille = source["taille"];
+	        this.fichierModifieLe = source["fichierModifieLe"];
+	        this.details = source["details"];
+	        this.importeLe = source["importeLe"];
+	        this.publique = source["publique"];
+	        this.lie = source["lie"];
 	    }
 	}
 	export class Dossier {

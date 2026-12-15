@@ -56,6 +56,15 @@ type PublicationActe struct {
 	Publie  bool   `json:"publie"`  // l'acte y figure
 	Raison  string `json:"raison"`  // explication, quand il n'y figure pas
 	Dossier string `json:"dossier"` // dossier de l'acte dans le dossier public
+	// Combine : le PDF combiné de l'acte est publié avec lui ; sinon
+	// CombineRaison dit pourquoi ("" : pas de PDF combiné).
+	Combine       bool   `json:"combine"`
+	CombineRaison string `json:"combineRaison"`
+}
+
+// NomCombinePublic est le nom du PDF combiné dans le dossier public de l'acte.
+func nomCombinePublic(a *store.Acte) string {
+	return numeroDossier(a.Numero) + " - Dossier complet"
 }
 
 // DefinirDossierPublic enregistre le dossier public d'un établissement, puis
@@ -175,11 +184,13 @@ func (g *GED) PublierNotifie(acteID int64, publier bool) error {
 }
 
 // actesRemplaces renvoie, par année, les numéros d'actes annulés et remplacés
-// par un acte affiché : ils sont retirés du dossier public.
+// par un acte affiché : ils sont retirés du dossier public. Un rectificatif
+// dont la date d'affichage n'est pas arrivée ne remplace encore rien.
 func actesRemplaces(actes []*store.Acte) map[string]string {
 	out := map[string]string{}
+	maintenant := time.Now()
 	for _, a := range actes {
-		if a.Remplace != "" {
+		if a.Remplace != "" && a.AfficheLe != "" && !AVenir(a, maintenant) {
 			out[a.Annee+"/"+a.Remplace] = a.Numero
 		}
 	}
@@ -191,8 +202,10 @@ func publiable(a *store.Acte, remplaces map[string]string) (bool, string) {
 	switch {
 	case a.ArchiveLe != "":
 		return false, "acte archivé (" + a.ArchiveMotif + ") : il n'est plus publié"
-	case a.Statut != store.StatutAffiche:
+	case a.Statut != store.StatutAffiche || a.AfficheLe == "":
 		return false, "l'acte n'est pas encore affiché"
+	case AVenir(a, time.Now()):
+		return false, "affiché à partir du " + dateFr(a.AfficheLe) + " : il sera publié ce jour-là, à l'ouverture d'Organ'act"
 	case a.AfficheMode == ModeNotification && !a.PublierNotifie:
 		return false, "acte notifié à l'intéressé : il n'est publié que si vous le demandez"
 	}
@@ -296,6 +309,10 @@ func (g *GED) planPublication(etab *store.Etablissement) ([]fichierPublic, int, 
 			return nil, 0, err
 		}
 		copies := copiesParSource(docs)
+		parID := map[int64]store.Document{}
+		for _, d := range docs {
+			parID[d.ID] = d
+		}
 		dossier := dossierPublicActe(a, cats[a.CategorieID])
 		titre := path.Base(dossier)
 		n := 0
@@ -336,6 +353,15 @@ func (g *GED) planPublication(etab *store.Etablissement) ([]fichierPublic, int, 
 						}
 					}
 					publier(v, nom)
+				}
+			}
+		}
+		// PDF combiné : publié s'il ne contient que l'acte et des pièces
+		// publiques ; il garde le même nom d'une génération à l'autre.
+		for _, d := range docs {
+			if d.Role == RoleCombine {
+				if ok, _ := combinePubliable(d, parID); ok {
+					publier(d, nomCombinePublic(a))
 				}
 			}
 		}
@@ -493,6 +519,20 @@ func (g *GED) StatutPublication(acteID int64) (*PublicationActe, error) {
 		return nil, err
 	}
 	p.Publie, p.Raison = publiable(a, actesRemplaces(actes))
+	if docs, err := store.DocumentsActe(q, acteID); err == nil {
+		parID := map[int64]store.Document{}
+		for _, d := range docs {
+			parID[d.ID] = d
+		}
+		for _, d := range docs {
+			if d.Role == RoleCombine {
+				p.Combine, p.CombineRaison = combinePubliable(d, parID)
+				if p.Combine && !p.Publie {
+					p.Combine, p.CombineRaison = false, "il sera publié avec l'acte"
+				}
+			}
+		}
+	}
 	if p.Publie {
 		categorie := ""
 		if c, _ := store.CategorieParID(q, a.CategorieID); c != nil {

@@ -1,7 +1,6 @@
 package ged
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -12,11 +11,10 @@ import (
 	"organact/internal/store"
 )
 
-// Suivi de l'affichage. Organ'act ne calcule aucun délai : la référence est
-// le menu « Actes affichables » de Dém'Act. Le cycle est
-//   importé → affichable → affiché (date et mode),
-// ou classé sans suite. Organ'act propose « affichable » quand les documents
-// le montrent ; l'utilisateur confirme.
+// Suivi de l'affichage : un acte est affiché dès son dépôt, à une date
+// calculée (voir affichage.go), ou archivé. La date et le mode d'affichage
+// se modifient à la main sur la fiche ; une date saisie n'est plus
+// recalculée, sauf demande expresse.
 
 // Modes d'affichage d'un acte.
 // ModeNotification : acte notifié à l'intéressé (décision individuelle), qui
@@ -25,105 +23,35 @@ const ModeNotification = "notification"
 
 var modesAffichage = map[string]bool{"affichage": true, "publication": true, ModeNotification: true}
 
-// Proposition est un statut suggéré, avec sa raison.
-type Proposition struct {
-	Statut string `json:"statut"`
-	Raison string `json:"raison"`
-}
-
-// Proposer suggère un statut pour un acte encore au statut « importé »,
-// d'après son vote, l'état lu dans l'export Dém'Act et ses documents de
-// suivi. Renvoie nil sans indice suffisant.
-func Proposer(a *store.Acte, docs []store.Document) *Proposition {
-	if a.Statut != store.StatutImporte || a.ArchiveLe != "" {
-		return nil
-	}
-	var details struct {
-		Vote *demact.Vote `json:"vote"`
-	}
-	_ = json.Unmarshal([]byte(a.Details), &details)
-	if v := details.Vote; v != nil && v.Exprimes > 0 && v.Contre > v.Pour {
-		return &Proposition{store.StatutSansSuite, fmt.Sprintf("rejeté en séance (%d pour, %d contre)", v.Pour, v.Contre)}
-	}
-	etat := strings.ToLower(a.EtatDemact)
-	switch {
-	case strings.Contains(etat, "sans suite"), strings.Contains(etat, "rectification non effectuée"):
-		return &Proposition{store.StatutSansSuite, "export Dém'Act : " + a.EtatDemact}
-	case strings.HasPrefix(etat, "validé"), strings.HasPrefix(etat, "exécutoire"):
-		return &Proposition{store.StatutAffichable, "export Dém'Act : " + a.EtatDemact}
-	}
-	if !a.Transmissible {
-		if a.Emetteur == string(demact.EmetteurCE) || (details.Vote != nil && details.Vote.Pour > details.Vote.Contre) {
-			return &Proposition{store.StatutAffichable, "acte non transmissible, exécutoire dès sa signature"}
-		}
-		return nil
-	}
-
-	var recepisse bool
-	accuses := map[string]bool{}
-	validations := map[string]bool{}
-	var bordereaux int
-	for _, d := range docs {
-		var info struct {
-			Autorite string `json:"autorite"`
-			Decision string `json:"decision"`
-		}
-		_ = json.Unmarshal([]byte(d.Details), &info)
-		switch d.Role {
-		case store.RoleRecepisse:
-			recepisse = true
-		case store.RoleAccuse:
-			accuses[info.Autorite] = true
-		case store.RoleBordereau:
-			bordereaux++
-			dec := strings.ToLower(info.Decision)
-			if !strings.HasPrefix(dec, "validation") {
-				return nil // rectification demandée, annulation… : à suivre dans Dém'Act
-			}
-			validations[info.Autorite] = true
-		}
-	}
-	if a.Emetteur == string(demact.EmetteurCE) && recepisse {
-		return &Proposition{store.StatutAffichable, "acte du chef d'établissement transmis (récépissé)"}
-	}
-	if bordereaux > 0 {
-		for aut := range accuses {
-			if !validations[aut] {
-				return nil // une autorité n'a pas encore statué
-			}
-		}
-		return &Proposition{store.StatutAffichable, "validé par l'autorité de contrôle (bordereau d'instruction)"}
-	}
-	return nil
-}
-
-// ChangeStatut décrit un changement de statut demandé par l'utilisateur.
+// ChangeStatut décrit une modification de l'affichage demandée par
+// l'utilisateur.
 type ChangeStatut struct {
-	Actes  []int64 `json:"actes"`
-	Statut string  `json:"statut"`
-	Date   string  `json:"date"` // AAAA-MM-JJ, pour « affiché » (aujourd'hui si vide)
-	Mode   string  `json:"mode"` // affichage, publication ou notification
+	Actes []int64 `json:"actes"`
+	// Statut : « affiche » (seul statut, gardé pour compatibilité ; vide
+	// vaut « affiche »).
+	Statut string `json:"statut"`
+	Date   string `json:"date"` // AAAA-MM-JJ (aujourd'hui si vide)
+	Mode   string `json:"mode"` // affichage, publication ou notification (vide : inchangé)
+	// Calculer : la date est recalculée (séance, délais) au lieu d'être saisie.
+	Calculer bool `json:"calculer"`
 }
 
-// ChangerStatut applique un statut à un ou plusieurs actes.
+// ChangerStatut modifie la date ou le mode d'affichage d'un ou plusieurs
+// actes.
 func (g *GED) ChangerStatut(c ChangeStatut) error {
-	switch c.Statut {
-	case store.StatutImporte, store.StatutAffichable, store.StatutSansSuite:
-	case store.StatutAffiche:
+	if c.Statut != "" && c.Statut != store.StatutAffiche {
+		return fmt.Errorf("statut inconnu : %s (un acte est affiché ou archivé)", c.Statut)
+	}
+	if !c.Calculer {
 		if c.Date == "" {
-			c.Date = time.Now().Format("2006-01-02")
+			c.Date = time.Now().Format(iso)
 		}
-		if _, err := time.Parse("2006-01-02", c.Date); err != nil {
+		if _, err := time.Parse(iso, c.Date); err != nil {
 			return errors.New("date d'affichage invalide")
 		}
-		if c.Mode == "" {
-			c.Mode = "affichage"
-		}
-		if !modesAffichage[c.Mode] {
-			return fmt.Errorf("mode d'affichage inconnu : %s", c.Mode)
-		}
-	default:
-		return fmt.Errorf("statut inconnu : %s", c.Statut)
+	}
+	if c.Mode != "" && !modesAffichage[c.Mode] {
+		return fmt.Errorf("mode d'affichage inconnu : %s", c.Mode)
 	}
 	err := g.st.Tx(func(q store.Q) error {
 		for _, id := range c.Actes {
@@ -134,20 +62,28 @@ func (g *GED) ChangerStatut(c ChangeStatut) error {
 			if a == nil {
 				return fmt.Errorf("acte %d introuvable", id)
 			}
-			if c.Statut == store.StatutAffiche && a.Statut == store.StatutSansSuite {
-				return fmt.Errorf("l'acte n° %s est classé sans suite : il ne doit pas être affiché", a.Numero)
+			a.Statut = store.StatutAffiche
+			if c.Calculer {
+				if a.AfficheLe, a.AfficheCalcul, err = dateAffichageCalculee(q, a); err != nil {
+					return err
+				}
+			} else {
+				a.AfficheLe, a.AfficheCalcul = c.Date, ""
 			}
-			a.Statut = c.Statut
-			a.AfficheLe, a.AfficheMode = "", ""
+			if c.Mode != "" {
+				a.AfficheMode = c.Mode
+			}
+			if a.AfficheMode == "" {
+				a.AfficheMode = "affichage"
+			}
 			// Le choix de publier un acte notifié ne vaut que tant qu'il
 			// reste affiché par notification.
-			if c.Statut != store.StatutAffiche || c.Mode != ModeNotification {
+			if a.AfficheMode != ModeNotification {
 				a.PublierNotifie = false
 			}
-			detail := "statut : " + c.Statut
-			if c.Statut == store.StatutAffiche {
-				a.AfficheLe, a.AfficheMode = c.Date, c.Mode
-				detail += fmt.Sprintf(" (%s le %s)", c.Mode, c.Date)
+			detail := fmt.Sprintf("affichage : %s le %s", a.AfficheMode, dateFr(a.AfficheLe))
+			if a.AfficheCalcul != "" {
+				detail += " (" + a.AfficheCalcul + ")"
 			}
 			if err := store.UpdateActe(q, a); err != nil {
 				return err
@@ -173,6 +109,14 @@ type RapportExport struct {
 	MisAJour int            `json:"misAJour"` // actes dont l'état Dém'Act a été enregistré
 	Absents  []LigneAbsente `json:"absents"`  // actes connus de Dém'Act, absents d'Organ'act
 	Ambigus  int            `json:"ambigus"`  // même numéro dans plusieurs établissements
+	// SansSuite : actes classés sans suite dans Dém'Act, archivés à l'import.
+	SansSuite int `json:"sansSuite"`
+}
+
+// etatSansSuite reconnaît un état Dém'Act de classement sans suite.
+func etatSansSuite(etat string) bool {
+	e := strings.ToLower(etat)
+	return strings.Contains(e, "sans suite") || strings.Contains(e, "rectification non effectuée")
 }
 
 // LigneAbsente est un acte de l'export qui n'est pas dans Organ'act.
@@ -184,7 +128,7 @@ type LigneAbsente struct {
 }
 
 // ImporterExport lit un export CSV de Dém'Act : l'état de chaque acte connu
-// est enregistré (il nourrit les propositions de statut) et les actes
+// est enregistré (un acte classé sans suite est archivé) et les actes
 // absents d'Organ'act sont listés. L'année scolaire, absente de l'export,
 // se déduit de la date (une année scolaire commence le 1er septembre).
 func (g *GED) ImporterExport(chemin string) (*RapportExport, error) {
@@ -225,10 +169,18 @@ func (g *GED) ImporterExport(chemin string) (*RapportExport, error) {
 				a := trouves[0]
 				if a.EtatDemact != l.Etat {
 					a.EtatDemact = l.Etat
+					detail := "état Dém'Act : " + l.Etat
+					// Un acte classé sans suite dans Dém'Act est archivé.
+					if etatSansSuite(l.Etat) && a.ArchiveLe == "" {
+						a.ArchiveLe = time.Now().Format(iso)
+						a.ArchiveMotif = MotifSansSuite + " (export Dém'Act : " + l.Etat + ")"
+						detail += " ; acte archivé : " + a.ArchiveMotif
+						r.SansSuite++
+					}
 					if err := store.UpdateActe(q, a); err != nil {
 						return err
 					}
-					if err := store.Journaliser(q, "export_demact", a.ID, "état Dém'Act : "+l.Etat); err != nil {
+					if err := store.Journaliser(q, "export_demact", a.ID, detail); err != nil {
 						return err
 					}
 				}

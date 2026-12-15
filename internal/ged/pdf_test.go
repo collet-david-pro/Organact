@@ -99,9 +99,9 @@ func TestDeriveEtCombine(t *testing.T) {
 
 func TestConversionWord(t *testing.T) {
 	e := newEnv(t)
-	e.importer(e.vraiPDF("2025-2026_5_0999999Z.pdf"))
+	chemin := e.vraiPDF("2025-2026_5_0999999Z.pdf")
 	e.doc["2025-2026_5_0999999Z.pdf"] = acteDoc("5", "Budget initial", "", 2)
-	e.importer(filepath.Join(e.src, "2025-2026_5_0999999Z.pdf"))
+	e.importer(chemin)
 	a, _ := store.ActeParRef(e.st.DB(), uai, "2025-2026", "5")
 	if a == nil {
 		t.Fatal("acte non importé")
@@ -130,4 +130,83 @@ func TestConversionWord(t *testing.T) {
 	if !trouve {
 		t.Errorf("PDF converti absent : %+v", docs)
 	}
+}
+
+// TestCombinePublie : le PDF combiné rejoint le dossier public ; ses pièces
+// jointes passent en publique ; décocher l'une d'elles le retire du dossier
+// public jusqu'à la génération suivante.
+func TestCombinePublie(t *testing.T) {
+	e := newEnv(t)
+	acte := e.vraiPDF("2025-2026_21_0999999Z.pdf")
+	e.doc["2025-2026_21_0999999Z.pdf"] = acteDoc("21", "Passation de conventions, de contrats et de marchés", "Contrat de maintenance", 2)
+	e.importer(acte)
+	a, _ := store.ActeParRef(e.st.DB(), uai, "2025-2026", "21")
+	e.g.AjouterPiecesJointes(a.ID, []string{e.vraiPDF("Contrat.pdf"), e.vraiPDF("Devis.pdf")})
+	pj := e.pieces(a.ID)
+	docs, _ := store.DocumentsActe(e.st.DB(), a.ID)
+	var acteDocID int64
+	for _, d := range docs {
+		if d.Role == store.RoleActe {
+			acteDocID = d.ID
+		}
+	}
+	pub := t.TempDir()
+	if _, err := e.g.DefinirDossierPublic(uai, pub); err != nil {
+		t.Fatal(err)
+	}
+	dossier := dossierPublicActe(e.acte("21"), "")
+	combine := filepath.Join(pub, filepath.FromSlash(dossier), "021 - Dossier complet.pdf")
+	pj1 := filepath.Join(pub, filepath.FromSlash(dossier), "021 - PJ 1 - Contrat.pdf")
+
+	// Génération : acte + contrat. Le contrat passe en publique, le devis non.
+	if _, err := e.g.Combiner(a.ID, []int64{acteDocID, pj[1].ID}, false); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := store.DocumentParID(e.st.DB(), pj[1].ID); !d.Publique {
+		t.Error("la pièce du PDF combiné doit passer en publique")
+	}
+	if d, _ := store.DocumentParID(e.st.DB(), pj[2].ID); d.Publique {
+		t.Error("une pièce hors du PDF combiné ne doit pas changer")
+	}
+	e.publier()
+	if !e.existeAbs(combine) || !e.existeAbs(pj1) {
+		t.Fatalf("PDF combiné et pièce attendus dans le dossier public : %v", contenuPublic(t, pub))
+	}
+	if p, _ := e.g.StatutPublication(a.ID); !p.Combine {
+		t.Errorf("statut du PDF combiné : %+v", p)
+	}
+
+	// Régénération : remplacé, pas dupliqué.
+	if _, err := e.g.Combiner(a.ID, []int64{acteDocID, pj[1].ID, pj[2].ID}, true); err != nil {
+		t.Fatal(err)
+	}
+	if r := e.publier(); r.MisAJour < 1 {
+		t.Errorf("le PDF combiné régénéré doit remplacer le précédent : %+v", r)
+	}
+	n := 0
+	for _, f := range contenuPublic(t, pub) {
+		if strings.Contains(f, "Dossier complet") {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d PDF combiné(s) dans le dossier public, attendu 1", n)
+	}
+
+	// Une pièce décochée : le PDF combiné est retiré, avec la raison.
+	if err := e.g.DefinirPiecePublique(a.ID, pj[2].ID, false); err != nil {
+		t.Fatal(err)
+	}
+	e.publier()
+	if e.existeAbs(combine) {
+		t.Error("PDF combiné encore publié après le retrait d'une de ses pièces")
+	}
+	if p, _ := e.g.StatutPublication(a.ID); p.Combine || !strings.Contains(p.CombineRaison, "Devis") {
+		t.Errorf("raison du retrait : %+v", p)
+	}
+}
+
+func (e *env) existeAbs(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
 }

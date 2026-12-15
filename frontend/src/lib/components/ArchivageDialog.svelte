@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Archivage d'un ou plusieurs actes (remplacés, plus en vigueur) : choix du
+  // Archivage d'un ou plusieurs actes (remplacés, plus en vigueur, classés
+  // sans suite) : choix du
   // motif. L'acte reste consultable, mais quitte le dossier public, les
   // listes et les rappels.
   import { Archive } from '@lucide/svelte'
@@ -11,7 +12,7 @@
     onvalider,
   }: { open?: boolean; nombre?: number; onvalider: (motif: string) => void } = $props()
 
-  let choix = $state<'remplace' | 'caduc' | 'autre'>('remplace')
+  let choix = $state<'remplace' | 'caduc' | 'sans_suite' | 'autre'>('remplace')
   let remplacePar = $state('')
   let autre = $state('')
   const motif = $derived(
@@ -19,7 +20,9 @@
       ? `remplacé${remplacePar.trim() ? ` par l'acte n° ${remplacePar.trim()}` : ' par un autre acte'}`
       : choix === 'caduc'
         ? "n'est plus en vigueur"
-        : autre.trim(),
+        : choix === 'sans_suite'
+          ? 'classé sans suite'
+          : autre.trim(),
   )
 </script>
 
@@ -42,6 +45,10 @@
     <label class="flex cursor-pointer items-start gap-2">
       <input type="radio" class="mt-0.5" name="motif-archivage" checked={choix === 'caduc'} onchange={() => (choix = 'caduc')} />
       N'est plus en vigueur
+    </label>
+    <label class="flex cursor-pointer items-start gap-2">
+      <input type="radio" class="mt-0.5" name="motif-archivage" checked={choix === 'sans_suite'} onchange={() => (choix = 'sans_suite')} />
+      Classé sans suite
     </label>
     <label class="flex cursor-pointer items-start gap-2">
       <input type="radio" class="mt-0.5" name="motif-archivage" checked={choix === 'autre'} onchange={() => (choix = 'autre')} />

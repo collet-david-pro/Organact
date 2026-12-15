@@ -4,55 +4,93 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	"organact/internal/demact"
 	"organact/internal/store"
 )
 
-func TestProposer(t *testing.T) {
-	bord := func(aut, dec string) store.Document {
-		return store.Document{Role: store.RoleBordereau, Details: `{"autorite":"` + aut + `","decision":"` + dec + `"}`}
-	}
-	accuse := func(aut string) store.Document {
-		return store.Document{Role: store.RoleAccuse, Details: `{"autorite":"` + aut + `"}`}
-	}
-	vote := func(pour, contre int) string {
-		return `{"vote":{"Exprimes":10,"Pour":` + itoa(pour) + `,"Contre":` + itoa(contre) + `}}`
-	}
+func TestCalculAffichage(t *testing.T) {
 	cases := []struct {
-		nom    string
-		acte   store.Acte
-		docs   []store.Document
-		statut string
+		nom                string
+		acte               store.Acte
+		seance, validation string
+		date               string
+		ok                 bool
 	}{
-		{"NTR voté", store.Acte{Statut: "importe", Emetteur: "CA", Details: vote(10, 0)}, nil, store.StatutAffichable},
-		{"NTR du CE", store.Acte{Statut: "importe", Emetteur: "CE"}, nil, store.StatutAffichable},
-		{"rejeté en séance", store.Acte{Statut: "importe", Emetteur: "CA", Transmissible: true, Details: vote(3, 7)}, nil, store.StatutSansSuite},
-		{"TR sans document", store.Acte{Statut: "importe", Emetteur: "CA", Transmissible: true, Details: vote(10, 0)}, nil, ""},
-		{"TR validé", store.Acte{Statut: "importe", Emetteur: "CA", Transmissible: true}, []store.Document{bord("EN", "Validation")}, store.StatutAffichable},
-		{"TR budgétaire, une autorité sur deux", store.Acte{Statut: "importe", Emetteur: "CA", Transmissible: true},
-			[]store.Document{accuse("EN"), accuse("CT"), bord("EN", "Validation avec observations")}, ""},
-		{"TR budgétaire validé par les deux", store.Acte{Statut: "importe", Emetteur: "CA", Transmissible: true},
-			[]store.Document{accuse("EN"), accuse("CT"), bord("EN", "Validation"), bord("CT", "Validation avec observations")}, store.StatutAffichable},
-		{"rectification demandée", store.Acte{Statut: "importe", Emetteur: "CA", Transmissible: true}, []store.Document{bord("EN", "Demande de rectification")}, ""},
-		{"CE transmis", store.Acte{Statut: "importe", Emetteur: "CE", Transmissible: true}, []store.Document{{Role: store.RoleRecepisse}}, store.StatutAffichable},
-		{"export Dém'Act", store.Acte{Statut: "importe", Emetteur: "CA", Transmissible: true, EtatDemact: "Exécutoire sans délai ou délai écoulé"}, nil, store.StatutAffichable},
-		{"déjà affiché", store.Acte{Statut: "affiche", Emetteur: "CE"}, nil, ""},
+		{"non transmis", store.Acte{Objet: "Sorties pédagogiques"}, "2026-04-09", "", "2026-04-09", true},
+		{"transmis", store.Acte{Objet: "Convention", Transmissible: true}, "2026-04-09", "", "2026-04-24", true},
+		{"budget initial", store.Acte{Objet: "Budget initial", Transmissible: true}, "2025-11-25", "", "2025-12-25", true},
+		{"budget initial, majuscules", store.Acte{Objet: "BUDGET INITIAL 2026", Transmissible: true}, "2025-11-25", "", "2025-12-25", true},
+		{"chef d'établissement, récépissé", store.Acte{Objet: "Délégation", Transmissible: true}, "", "2026-09-01", "2026-09-16", true},
+		{"aucune date", store.Acte{Objet: "Délégation"}, "", "", "", false},
 	}
 	for _, c := range cases {
-		p := Proposer(&c.acte, c.docs)
-		got := ""
-		if p != nil {
-			got = p.Statut
-		}
-		if got != c.statut {
-			t.Errorf("%s : %q, attendu %q", c.nom, got, c.statut)
+		d, raison, ok := calculAffichage(&c.acte, c.seance, c.validation)
+		if d != c.date || ok != c.ok || (ok && raison == "") {
+			t.Errorf("%s : %q %q %v, attendu %q %v", c.nom, d, raison, ok, c.date, c.ok)
 		}
 	}
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+func TestAffichageAuDepot(t *testing.T) {
+	e := newEnv(t)
+	rejete := acteDoc("20", "Adhésion à une association", "", 0)
+	rejete.Acte.Vote = &demact.Vote{Exprimes: 10, Pour: 3, Contre: 7}
+	ce := acteDoc("21", "Délégation de signature", "", 0)
+	ce.Acte.Emetteur, ce.Acte.Seance = demact.EmetteurCE, nil
+	e.importer(e.fichier("2025-2026_16_0999999Z.pdf", acteDoc("16", "Budget initial", "", 0)),
+		e.fichier("2025-2026_17_0999999Z.pdf", acteDoc("17", "Convention de partenariat", "", 0)),
+		e.fichier("2025-2026_20_0999999Z.pdf", rejete),
+		e.fichier("2025-2026_21_0999999Z.pdf", ce))
+	acte := func(n string) *store.Acte {
+		a, _ := store.ActeParRef(e.st.DB(), uai, "2025-2026", n)
+		return a
+	}
+	// Séance du 09/04/2026 : + 30 jours (budget initial), + 15 jours (transmis).
+	if a := acte("16"); a.Statut != store.StatutAffiche || a.AfficheLe != "2026-05-09" || a.AfficheCalcul == "" || a.AfficheMode != "affichage" {
+		t.Errorf("budget initial : %+v", a)
+	}
+	if a := acte("17"); a.AfficheLe != "2026-04-24" {
+		t.Errorf("acte transmis : %q", a.AfficheLe)
+	}
+	if a := acte("20"); a.ArchiveLe == "" || !strings.HasPrefix(a.ArchiveMotif, MotifSansSuite) || a.AfficheLe != "" {
+		t.Errorf("acte rejeté : %+v", a)
+	}
+	// Acte du chef d'établissement sans date : date d'import, puis date de
+	// validation quand le récépissé arrive.
+	a21 := acte("21")
+	if a21.AfficheLe != time.Now().Format(iso) || a21.AfficheCalcul == "" {
+		t.Errorf("acte du chef d'établissement : %+v", a21)
+	}
+	rec := recepisseDoc("21")
+	rec.Recepisse.DateValidation = time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	e.importer(e.fichier("RT_2025-2026_21_0999999Z.pdf", rec))
+	if a := acte("21"); a.AfficheLe != "2026-09-16" {
+		t.Errorf("après le récépissé : %q (%s)", a.AfficheLe, a.AfficheCalcul)
+	}
+
+	// Remis en vigueur, l'acte rejeté reçoit sa date d'affichage.
+	if err := e.g.ArchiverActe(acte("20").ID, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if a := acte("20"); a.ArchiveLe != "" || a.AfficheLe != "2026-04-24" {
+		t.Errorf("remis en vigueur : %+v", a)
+	}
+
+	// Calcul coupé : date d'import.
+	if err := e.g.DefinirCalculAffichage(false); err != nil {
+		t.Fatal(err)
+	}
+	e.importer(e.fichier("2025-2026_30_0999999Z.pdf", acteDoc("30", "Convention", "", 0)))
+	if a := acte("30"); a.AfficheLe != time.Now().Format(iso) || a.AfficheCalcul != "" {
+		t.Errorf("calcul coupé : %+v", a)
+	}
+}
 
 func TestChangerStatutEtExport(t *testing.T) {
 	e := newEnv(t)
@@ -61,31 +99,30 @@ func TestChangerStatutEtExport(t *testing.T) {
 	a16, _ := store.ActeParRef(e.st.DB(), uai, "2025-2026", "16")
 	a33, _ := store.ActeParRef(e.st.DB(), uai, "2025-2026", "33")
 
-	if err := e.g.ChangerStatut(ChangeStatut{Actes: []int64{a16.ID, a33.ID}, Statut: store.StatutAffichable}); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.g.ChangerStatut(ChangeStatut{Actes: []int64{a16.ID}, Statut: store.StatutAffiche, Mode: "publication", Date: "2026-04-20"}); err != nil {
+	if err := e.g.ChangerStatut(ChangeStatut{Actes: []int64{a16.ID}, Mode: "publication", Date: "2026-04-20"}); err != nil {
 		t.Fatal(err)
 	}
 	a, _ := store.ActeParID(e.st.DB(), a16.ID)
-	if a.Statut != store.StatutAffiche || a.AfficheLe != "2026-04-20" || a.AfficheMode != "publication" {
-		t.Errorf("acte affiché = %+v", a)
+	if a.Statut != store.StatutAffiche || a.AfficheLe != "2026-04-20" || a.AfficheMode != "publication" || a.AfficheCalcul != "" {
+		t.Errorf("date saisie = %+v", a)
 	}
-	if err := e.g.ChangerStatut(ChangeStatut{Actes: []int64{a33.ID}, Statut: store.StatutAffiche, Mode: "télépathie"}); err == nil {
+	if err := e.g.ChangerStatut(ChangeStatut{Actes: []int64{a33.ID}, Mode: "télépathie"}); err == nil {
 		t.Error("mode inconnu accepté")
 	}
-	_ = e.g.ChangerStatut(ChangeStatut{Actes: []int64{a33.ID}, Statut: store.StatutSansSuite})
-	if err := e.g.ChangerStatut(ChangeStatut{Actes: []int64{a33.ID}, Statut: store.StatutAffiche}); err == nil {
-		t.Error("un acte classé sans suite ne doit pas pouvoir être affiché")
+	if err := e.g.ChangerStatut(ChangeStatut{Actes: []int64{a33.ID}, Statut: store.StatutSansSuite}); err == nil {
+		t.Error("statut « sans suite » accepté : c'est un motif d'archivage")
 	}
-	// Retour à « importé » : la date d'affichage est effacée.
-	_ = e.g.ChangerStatut(ChangeStatut{Actes: []int64{a16.ID}, Statut: store.StatutImporte})
-	if a, _ := store.ActeParID(e.st.DB(), a16.ID); a.AfficheLe != "" {
-		t.Error("date d'affichage non effacée")
+	// Recalcul : la date saisie est remplacée, le mode gardé.
+	if err := e.g.ChangerStatut(ChangeStatut{Actes: []int64{a16.ID}, Calculer: true}); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := store.ActeParID(e.st.DB(), a16.ID); a.AfficheLe != "2026-05-09" || a.AfficheCalcul == "" || a.AfficheMode != "publication" {
+		t.Errorf("recalcul = %+v", a)
 	}
 
 	csv := "\xEF\xBB\xBF\"N°séance\",\"N°enregistrement\",\"Date\",\"Objet de l'acte\",\"Type\",\"Etat\"\n" +
 		"\"1\",\"16\",\"06/11/2025\",\"Budget initial\",\"TR\",\"Validé\"\n" +
+		"\"1\",\"33\",\"06/11/2025\",\"Budget initial\",\"TR\",\"Classé sans suite\"\n" +
 		"\"5\",\"49\",\"09/07/2026\",\"Décision budgétaire modificative\",\"TR\",\"Exécutoire sans délai ou délai écoulé\"\n"
 	p := filepath.Join(e.src, "Export.csv")
 	_ = os.WriteFile(p, []byte(csv), 0o644)
@@ -93,15 +130,15 @@ func TestChangerStatutEtExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Lignes != 2 || r.MisAJour != 1 || len(r.Absents) != 1 || r.Absents[0].Numero != "49" || r.Absents[0].Annee != "2025-2026" {
+	if r.Lignes != 3 || r.MisAJour != 2 || r.SansSuite != 1 || len(r.Absents) != 1 || r.Absents[0].Numero != "49" || r.Absents[0].Annee != "2025-2026" {
 		t.Errorf("rapport = %+v", r)
 	}
 	a, _ = store.ActeParID(e.st.DB(), a16.ID)
-	if a.EtatDemact != "Validé" {
-		t.Errorf("état Dém'Act = %q", a.EtatDemact)
+	if a.EtatDemact != "Validé" || a.ArchiveLe != "" {
+		t.Errorf("acte 16 après l'export = %+v", a)
 	}
-	if p := Proposer(a, nil); p == nil || p.Statut != store.StatutAffichable {
-		t.Errorf("proposition après export = %+v", p)
+	if a, _ := store.ActeParID(e.st.DB(), a33.ID); a.ArchiveLe == "" || !strings.HasPrefix(a.ArchiveMotif, MotifSansSuite) {
+		t.Errorf("acte classé sans suite dans Dém'Act : %+v", a)
 	}
 }
 

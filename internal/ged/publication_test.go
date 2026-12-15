@@ -72,6 +72,14 @@ func TestDossierPublic(t *testing.T) {
 		e.fichier("2025-2026_7-1_0999999Z.pdf", rect),
 	)
 	a7, a8, a71 := e.acte("7"), e.acte("8"), e.acte("7-1")
+	// Affichés au dépôt, à une date calculée déjà passée : on les reporte à
+	// une date à venir, pour les publier un par un.
+	if err := e.g.ChangerStatut(ChangeStatut{Actes: []int64{a7.ID, a8.ID, a71.ID}, Date: "2099-01-01"}); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := e.g.StatutPublication(a8.ID); p == nil || p.Publie || !strings.Contains(p.Raison, "à partir du 01/01/2099") {
+		t.Errorf("acte à afficher plus tard : %+v", p)
+	}
 	e.g.AjouterPiecesJointes(a7.ID, []string{e.fichier("Annexe budgétaire.pdf", nil), e.fichier("Liste des élèves.pdf", nil)})
 	pj := e.pieces(a7.ID)
 
@@ -89,7 +97,7 @@ func TestDossierPublic(t *testing.T) {
 		t.Fatal(err)
 	}
 	if r.Actes != 0 || r.Ajoutes != 1 {
-		t.Fatalf("aucun acte affiché : seul le registre est attendu, %+v", r)
+		t.Fatalf("aucun acte arrivé à sa date d'affichage : seul le registre est attendu, %+v", r)
 	}
 
 	// Acte affiché : l'acte et ses seules pièces cochées « publique ».

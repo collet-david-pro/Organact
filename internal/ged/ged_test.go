@@ -106,7 +106,8 @@ func TestImportActeEtSuiviMemeLot(t *testing.T) {
 	autre := e.fichier("devis.pdf", nil)
 
 	res := e.importer(rt, acte, autre)
-	if statuts(res) != "rattache,ajoute,ignore" {
+	// Le fichier qui ne vient pas de Dém'Act part en attente comme pièce jointe.
+	if statuts(res) != "rattache,ajoute,pj_en_attente" {
 		t.Fatalf("statuts = %s (%v)", statuts(res), res)
 	}
 	a, _ := store.ActeParRef(e.st.DB(), uai, "2025-2026", "39")

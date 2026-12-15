@@ -53,6 +53,20 @@ func (a *App) publicationEnContinu() {
 	}
 }
 
+// publicationQuotidienne relance la publication quand la date change, si
+// Organ'act reste ouvert : les actes dont la date d'affichage arrive
+// rejoignent alors le dossier public (à l'ouverture, controleDemarrage
+// s'en charge).
+func (a *App) publicationQuotidienne() {
+	jour := time.Now().Format("2006-01-02")
+	for range time.Tick(10 * time.Minute) {
+		if j := time.Now().Format("2006-01-02"); j != jour {
+			jour = j
+			a.aPublier()
+		}
+	}
+}
+
 // publierTout met à jour le dossier public de chaque établissement qui en a un.
 func (a *App) publierTout() {
 	a.pub.travail.Lock()

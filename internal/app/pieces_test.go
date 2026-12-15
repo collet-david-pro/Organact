@@ -2,22 +2,27 @@ package app
 
 import (
 	"context"
-	"image"
-	"image/color"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"organact/internal/ged"
-	"organact/internal/store"
 
-	"github.com/hhrutter/tiff"
 	"github.com/phpdave11/gofpdf"
 )
 
-func TestPiecesRecues(t *testing.T) {
+func pdfTexte(t *testing.T, chemin, texte string) {
+	t.Helper()
+	pdf := gofpdf.New("P", "mm", "A4", "")
+	pdf.AddPage()
+	pdf.SetFont("Helvetica", "", 12)
+	pdf.MultiCell(0, 6, texte, "", "L", false)
+	if err := pdf.OutputFileAndClose(chemin); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPiecesEnAttente(t *testing.T) {
 	dir := t.TempDir()
 	if err := ged.CreerDecouverte(dir); err != nil {
 		t.Fatal(err)
@@ -28,72 +33,110 @@ func TestPiecesRecues(t *testing.T) {
 	}
 	defer a.Shutdown(context.Background())
 
-	// Un PDF avec du texte, une image TIFF (scan, à lire par l'interface).
+	// Un PDF avec du texte, une image (texte reconnu plus tard).
 	recus := t.TempDir()
-	pdf := gofpdf.New("P", "mm", "A4", "")
-	pdf.AddPage()
-	pdf.SetFont("Helvetica", "", 12)
-	pdf.MultiCell(0, 6, "Convention d'utilisation du gymnase municipal entre la commune et le college, pour les cours d'EPS.", "", "L", false)
 	cheminPDF := filepath.Join(recus, "scan convention.pdf")
-	if err := pdf.OutputFileAndClose(cheminPDF); err != nil {
-		t.Fatal(err)
-	}
-	img := image.NewGray(image.Rect(0, 0, 8, 8))
-	img.Set(1, 1, color.White)
-	cheminTIFF := filepath.Join(recus, "IMG_0001.tif")
-	f, _ := os.Create(cheminTIFF)
-	if err := tiff.Encode(f, img, nil); err != nil {
-		t.Fatal(err)
-	}
-	f.Close()
+	pdfTexte(t, cheminPDF, "Convention d'utilisation du gymnase municipal entre la commune et le college, pour les cours d'EPS.")
+	cheminImg := filepath.Join(recus, "IMG_0001.jpg")
+	_ = os.WriteFile(cheminImg, []byte("image"), 0o644)
 
-	l, err := a.AnalyserPiecesRecues([]string{cheminPDF, cheminTIFF, recus})
+	res, err := a.MettrePiecesEnAttente([]string{recus})
+	if err != nil || len(res) != 2 || res[0].Statut != ged.ResPJAttente || res[1].Statut != ged.ResPJAttente {
+		t.Fatalf("mise en attente : %+v, %v", res, err)
+	}
+	// Une deuxième fois : déjà en attente.
+	if res, _ := a.MettrePiecesEnAttente([]string{cheminPDF}); res[0].Statut != ged.ResDejaPresent {
+		t.Errorf("doublon : %+v", res)
+	}
+	l, err := a.PiecesEnAttente()
 	if err != nil || len(l) != 2 {
-		t.Fatalf("analyse : %+v, %v", l, err)
+		t.Fatalf("pièces en attente : %+v, %v", l, err)
 	}
-	conv, image := l[0], l[1]
-	if conv.ALire || len(conv.Propositions) == 0 || conv.Propositions[0].Numero != "12" {
-		t.Errorf("PDF avec texte : %+v", conv)
-	}
-	if !image.ALire || image.Texte != "" {
-		t.Errorf("image : %+v", image)
-	}
-
-	// L'interface lit les fichiers par leur jeton ; le TIFF est converti en PNG.
-	h := Middleware(a)(http.NotFoundHandler())
-	for path, attendu := range map[string]int{
-		"/organact-fichiers/recu/" + conv.Jeton:             200,
-		"/organact-fichiers/recu/" + image.Jeton + "?png=1": 200,
-		"/organact-fichiers/recu/inconnu":                   404,
-	} {
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
-		if rec.Code != attendu {
-			t.Errorf("%s : %d, attendu %d", path, rec.Code, attendu)
-		}
-		if attendu == 200 && path != "/organact-fichiers/recu/"+conv.Jeton && rec.Header().Get("Content-Type") != "image/png" {
-			t.Errorf("TIFF non converti : %s", rec.Header().Get("Content-Type"))
+	var conv, img ged.PieceEnAttente
+	for _, p := range l {
+		if p.Nom == "scan convention.pdf" {
+			conv = p
+		} else {
+			img = p
 		}
 	}
+	if len(conv.Propositions) == 0 || conv.Propositions[0].Numero != "12" || len(conv.Propositions[0].Raisons) == 0 {
+		t.Fatalf("propositions de la convention : %+v", conv.Propositions)
+	}
+	if len(img.Propositions) != 0 {
+		t.Errorf("image sans texte : aucune proposition attendue, %+v", img.Propositions)
+	}
 
-	// Texte reconnu par l'interface : propositions, puis rattachement.
-	props, err := a.ProposerActesPiece("Devis du transport pour le séjour linguistique à Edimbourg", image.Nom)
-	if err != nil || len(props) == 0 || props[0].Numero != "15" {
-		t.Fatalf("propositions après lecture : %+v, %v", props, err)
+	// Rattachement : la pièce rejoint l'acte, qui n'est plus à compléter.
+	r, err := a.RattacherPieceEnAttente(conv.Document.ID, conv.Propositions[0].ID)
+	if err != nil || r.Statut != ged.ResPJ {
+		t.Fatalf("rattachement : %+v, %v", r, err)
 	}
-	texte := "Devis du transport pour le séjour linguistique à Edimbourg, autocar et traversée"
-	res, err := a.RattacherPiece(image.Jeton, props[0].ID, texte)
-	if err != nil || res.Statut != ged.ResPJ {
-		t.Fatalf("rattachement : %+v, %v", res, err)
+	if l, _ := a.ActesACompleter(); len(l) != 1 || l[0].Numero != "15" {
+		t.Errorf("acte 12 encore à compléter : %+v", l)
 	}
-	if _, err := a.RattacherPiece(image.Jeton, props[0].ID, ""); err == nil {
-		t.Error("un jeton déjà utilisé doit être refusé")
+	if _, err := os.Stat(filepath.Join(dir, "Actes", ged.DossierPJAttente, "scan convention.pdf")); !os.IsNotExist(err) {
+		t.Error("le fichier doit quitter le dossier d'attente")
 	}
-	if l, _ := a.ActesACompleter(); len(l) != 1 || l[0].Numero != "12" {
-		t.Errorf("acte 15 encore à compléter : %+v", l)
+	// Suppression de l'image : le fichier d'origine reste.
+	if err := a.SupprimerPieceEnAttente(img.Document.ID); err != nil {
+		t.Fatal(err)
 	}
-	// Le texte reconnu rejoint la recherche.
-	if l, _ := a.ListeActes(store.FiltreActes{Texte: "autocar"}); len(l) != 1 || l[0].Numero != "15" {
-		t.Errorf("recherche du texte reconnu : %+v", l)
+	if l, _ := a.PiecesEnAttente(); len(l) != 0 {
+		t.Errorf("pièces restantes : %+v", l)
+	}
+	if _, err := os.Stat(cheminImg); err != nil {
+		t.Error("le fichier d'origine ne doit pas être touché")
+	}
+	if r, _ := a.ged.VerifierIntegrite(true); r == nil || len(r.Anomalies) != 0 {
+		t.Errorf("intégrité : %+v", r)
+	}
+}
+
+// TestAjoutAvecPiecesJointes : à l'ajout d'un dossier, un fichier qui n'est
+// pas un document Dém'Act est une pièce jointe, proposée à l'acte de son
+// dossier s'il est seul.
+func TestAjoutAvecPiecesJointes(t *testing.T) {
+	dir := t.TempDir()
+	if err := ged.CreerDecouverte(dir); err != nil {
+		t.Fatal(err)
+	}
+	a := New(dir)
+	if err := a.ouvrir(); err != nil {
+		t.Fatal(err)
+	}
+	defer a.Shutdown(context.Background())
+	src := t.TempDir()
+	seul := filepath.Join(src, "acte seul")
+	_ = os.Mkdir(seul, 0o755)
+	_ = os.WriteFile(filepath.Join(seul, "annexe.docx"), []byte("annexe"), 0o644)
+	_ = os.WriteFile(filepath.Join(src, "orpheline.jpg"), []byte("photo"), 0o644)
+	pdfTexte(t, filepath.Join(seul, "notes.pdf"), "Notes diverses sans rapport.")
+
+	l := a.AnalyserFichiers([]string{src})
+	if len(l) != 3 {
+		t.Fatalf("analyse : %+v", l)
+	}
+	for _, r := range l {
+		if r.Type != TypePieceJointe || r.Acte != "" || r.Association == "" {
+			t.Errorf("%s : %+v", r.NomFichier, r)
+		}
+	}
+	// Une pièce dans le dossier d'un acte déjà rangé : proposée à cet acte.
+	var demandes []ged.Demande
+	for _, r := range l {
+		demandes = append(demandes, ged.Demande{Chemin: r.Chemin, PieceJointe: true, Acte: r.Acte})
+	}
+	res, err := a.Importer(demandes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range res {
+		if r.Statut != ged.ResPJAttente {
+			t.Errorf("%s : %+v", filepath.Base(r.Chemin), r)
+		}
+	}
+	if p, _ := a.PiecesEnAttente(); len(p) != 3 {
+		t.Errorf("%d pièce(s) en attente, attendu 3", len(p))
 	}
 }

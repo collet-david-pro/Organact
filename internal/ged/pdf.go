@@ -115,7 +115,9 @@ func (g *GED) ConvertirDocument(docID int64) (int64, string, error) {
 
 // Combiner produit le PDF combiné d'un acte à partir des documents choisis,
 // dans l'ordre donné, avec ou sans page de garde. Le précédent PDF combiné
-// de l'acte est remplacé. Renvoie l'identifiant du document produit.
+// de l'acte est remplacé. Les pièces jointes qu'il contient passent en
+// « publique » (dans la version choisie) : le PDF combiné rejoint le
+// dossier public avec l'acte. Renvoie l'identifiant du document produit.
 func (g *GED) Combiner(acteID int64, docIDs []int64, garde bool) (int64, error) {
 	q := g.st.DB()
 	acte, err := store.ActeParID(q, acteID)
@@ -198,7 +200,23 @@ func (g *GED) Combiner(acteID int64, docIDs []int64, garde bool) (int64, error) 
 			return err
 		}
 		id = d.ID
-		return store.Journaliser(q, "combine", acteID, fmt.Sprintf("PDF combiné de %d document(s)", len(sources)))
+		if err := store.Journaliser(q, "combine", acteID, fmt.Sprintf("PDF combiné de %d document(s)", len(sources))); err != nil {
+			return err
+		}
+		// Les pièces jointes du PDF combiné deviennent publiques.
+		for _, docID := range docIDs {
+			v := parID[docID]
+			if v.Publique || racineDocument(v, parID).Role != store.RolePieceJointe {
+				continue
+			}
+			if err := store.DefinirPublique(q, docID, true); err != nil {
+				return err
+			}
+			if err := store.Journaliser(q, "publication", acteID, libelleDocument(v)+" : publique (contenue dans le PDF combiné)"); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		os.Remove(dest)
@@ -241,4 +259,46 @@ func (g *GED) pageGarde(acte *store.Acte, sommaire []string) (*pdfgen.PageGarde,
 		pg.Lignes = append(pg.Lignes, "Annule et remplace l'acte n° "+acte.Remplace)
 	}
 	return pg, nil
+}
+
+// racineDocument remonte d'une copie (signée, version PDF) au document
+// d'origine, parmi les documents de l'acte.
+func racineDocument(d store.Document, parID map[int64]store.Document) store.Document {
+	for i := 0; d.Role == store.RoleDerive && i < 10; i++ {
+		src, ok := parID[sourceDe(d)]
+		if !ok {
+			break
+		}
+		d = src
+	}
+	return d
+}
+
+// combinePubliable dit si le PDF combiné d'un acte peut rejoindre le dossier
+// public : il ne doit contenir que l'acte et des pièces jointes publiques.
+// Sinon, il dit pourquoi.
+func combinePubliable(c store.Document, parID map[int64]store.Document) (bool, string) {
+	var info struct {
+		Documents []int64 `json:"documents"`
+	}
+	_ = json.Unmarshal([]byte(c.Details), &info)
+	if len(info.Documents) == 0 {
+		return false, "contenu du PDF combiné inconnu : générez-le de nouveau"
+	}
+	for _, id := range info.Documents {
+		d, ok := parID[id]
+		if !ok {
+			return false, "un document du PDF combiné a été retiré de l'acte : générez-le de nouveau"
+		}
+		switch racineDocument(d, parID).Role {
+		case store.RoleActe:
+		case store.RolePieceJointe:
+			if !d.Publique {
+				return false, "la pièce « " + libelleDocument(d) + " » n'est plus publique : le PDF combiné est retiré du dossier public jusqu'à sa prochaine génération"
+			}
+		default:
+			return false, "« " + libelleDocument(d) + " » n'est ni l'acte ni une pièce jointe : le PDF combiné n'est pas publié"
+		}
+	}
+	return true, ""
 }

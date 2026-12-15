@@ -158,6 +158,42 @@ func (c Config) Classer(objet, deliberation string) Resultat {
 	return Resultat{ARanger, "aucun indice reconnu"}
 }
 
+// ClasserTexte propose une catégorie pour un texte libre (pièce jointe
+// reçue à part) : la catégorie dont les mots-clés reviennent le plus souvent,
+// les mots du titre (nom du fichier, premières lignes) comptant triple. À
+// égalité, l'ordre des règles départage. Renvoie "" sans aucun mot-clé.
+func (c Config) ClasserTexte(titre, texte string) Resultat {
+	tt := " " + simplifier(titre) + " "
+	tx := " " + simplifier(texte) + " "
+	meilleur, score, motRetenu := "", 0, ""
+	for _, r := range c.Regles {
+		n, mot, max := 0, "", 0
+		for _, m := range r.MotsCles {
+			exact := strings.HasSuffix(m, "=")
+			k := simplifier(strings.TrimSuffix(m, "="))
+			if k == "" {
+				continue
+			}
+			needle := " " + k
+			if exact {
+				needle += " "
+			}
+			c := 3*strings.Count(tt, needle) + strings.Count(tx, needle)
+			n += c
+			if c > max {
+				max, mot = c, strings.TrimSuffix(m, "=")
+			}
+		}
+		if n > score {
+			meilleur, score, motRetenu = r.Categorie, n, mot
+		}
+	}
+	if meilleur == "" {
+		return Resultat{"", "aucun mot-clé reconnu"}
+	}
+	return Resultat{meilleur, "mot « " + motRetenu + " »"}
+}
+
 // EstGenerique indique un objet qui ne dit pas de quoi parle l'acte
 // (« Passation de conventions, de contrats et de marchés ») : le titre de
 // l'acte se lit alors dans sa délibération.

@@ -2,13 +2,15 @@
   // Premier lancement après une mise à jour d'Organ'act qui change le format
   // de la base : rien n'est touché avant l'accord de l'utilisateur. Une
   // sauvegarde complète est proposée d'abord, puis la conversion.
-  import { CheckCircle2, DatabaseBackup, Loader2, RefreshCw, ShieldCheck } from '@lucide/svelte'
+  import { CheckCircle2, DatabaseBackup, Loader2, Megaphone, RefreshCw, ShieldCheck } from '@lucide/svelte'
   import logo from '../assets/logo.svg'
   import { Api } from '../lib/api'
   import { confirm, notify } from '../lib/state.svelte'
   import type { ged } from '../lib/wailsjs/go/models'
 
-  let { version, stockage }: { version: string; stockage: string } = $props()
+  // format : format de la base à convertir (les changements qui touchent
+  // l'utilisateur sont annoncés selon le format de départ).
+  let { version, stockage, format = 0 }: { version: string; stockage: string; format?: number } = $props()
 
   let enCours = $state<'' | 'sauvegarde' | 'conversion'>('')
   let sauvegarde = $state<{ chemin: string; m: ged.ManifesteSauvegarde } | null>(null)
@@ -73,6 +75,21 @@
     </p>
     <p class="font-mono text-[12px] break-all text-muted">{stockage}</p>
   </div>
+
+  {#if format > 0 && format < 10}
+    <div class="card space-y-2 p-6 text-[13.5px]">
+      <h2 class="section-title flex items-center gap-2"><Megaphone size={16} />Ce qui change : un acte déposé est affiché</h2>
+      <p class="text-muted">
+        Les statuts « importé » et « affichable » disparaissent : un acte est affiché ou archivé. Sa date d'affichage est calculée d'après la date de séance
+        (le jour même pour un acte non transmis, 15 jours après pour un acte transmis, 30 jours après pour le budget initial), et il rejoint le dossier public à
+        cette date. Un acte classé sans suite est archivé avec ce motif.
+      </p>
+      <p class="alert alert-warning text-[13px]">
+        Les actes encore « importés » ou « affichables » passeront en « affiché » à leur date d'import. Si un dossier public est configuré, ils y seront publiés
+        dès l'ouverture. Les actes déjà affichés gardent leur date.
+      </p>
+    </div>
+  {/if}
 
   <div class="card space-y-3 p-6 text-[13.5px]">
     <h2 class="section-title flex items-center gap-2"><DatabaseBackup size={16} />1. Sauvegarde complète (recommandé)</h2>

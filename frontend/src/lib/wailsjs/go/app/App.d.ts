@@ -20,8 +20,6 @@ export function AjouterSignataire(arg1:string,arg2:app.NouveauSignataire):Promis
 
 export function AnalyserFichiers(arg1:Array<string>):Promise<Array<app.Analyse>>;
 
-export function AnalyserPiecesRecues(arg1:Array<string>):Promise<Array<app.PieceRecue>>;
-
 export function ArchiverActe(arg1:number,arg2:boolean,arg3:string):Promise<void>;
 
 export function ArchiverActes(arg1:Array<number>,arg2:boolean,arg3:string):Promise<void>;
@@ -29,6 +27,8 @@ export function ArchiverActes(arg1:Array<number>,arg2:boolean,arg3:string):Promi
 export function ChangerCategorie(arg1:number,arg2:string):Promise<void>;
 
 export function ChangerStatut(arg1:ged.ChangeStatut):Promise<void>;
+
+export function ChercherNouvelleVersion():Promise<app.NouvelleVersion>;
 
 export function ChoisirArchive():Promise<string>;
 
@@ -64,6 +64,8 @@ export function CreerDossier(arg1:string,arg2:string):Promise<number>;
 
 export function CreerQRCode(arg1:string):Promise<string>;
 
+export function DefinirCalculAffichage(arg1:boolean):Promise<void>;
+
 export function DefinirDossierDepot(arg1:string):Promise<void>;
 
 export function DefinirDossierPublic(arg1:string,arg2:string):Promise<ged.RapportPublication>;
@@ -77,6 +79,8 @@ export function DefinirPJIndisponible(arg1:number,arg2:boolean):Promise<void>;
 export function DefinirPiecePublique(arg1:number,arg2:number,arg3:boolean):Promise<void>;
 
 export function DefinirStockage(arg1:string):Promise<string>;
+
+export function DefinirVerificationVersion(arg1:boolean):Promise<void>;
 
 export function DemarrerDecouverte():Promise<void>;
 
@@ -98,6 +102,8 @@ export function GetAnnees():Promise<Array<string>>;
 
 export function GetAppInfo():Promise<app.AppInfo>;
 
+export function GetCalculAffichage():Promise<boolean>;
+
 export function GetCategories():Promise<Array<store.Categorie>>;
 
 export function GetCategoriesDetail():Promise<Array<app.CategorieDetail>>;
@@ -117,6 +123,8 @@ export function GetPublications():Promise<Array<app.EtatPublication>>;
 export function GetReglesClassement():Promise<classement.Config>;
 
 export function GetTableauDeBord():Promise<app.TableauDeBord>;
+
+export function GetVerificationVersion():Promise<boolean>;
 
 export function Importer(arg1:Array<ged.Demande>):Promise<Array<ged.Resultat>>;
 
@@ -141,6 +149,8 @@ export function ListeSeances(arg1:string):Promise<Array<store.SeanceResume>>;
 export function ListeSignataires():Promise<Array<store.Signataire>>;
 
 export function MarquerVerses(arg1:Array<number>,arg2:string):Promise<void>;
+
+export function MettrePiecesEnAttente(arg1:Array<string>):Promise<Array<ged.Resultat>>;
 
 export function ModifierDossier(arg1:number,arg2:string,arg3:string):Promise<void>;
 
@@ -168,11 +178,13 @@ export function OuvrirDossierStockage():Promise<void>;
 
 export function OuvrirExport(arg1:string):Promise<void>;
 
+export function OuvrirNouvelleVersion(arg1:string):Promise<void>;
+
 export function PDFDossier(arg1:number):Promise<string>;
 
 export function PDFSeance(arg1:number):Promise<string>;
 
-export function ProposerActesPiece(arg1:string,arg2:string):Promise<Array<ged.ActeACompleter>>;
+export function PiecesEnAttente():Promise<Array<ged.PieceEnAttente>>;
 
 export function PropositionsReclassement():Promise<Array<ged.Reclassement>>;
 
@@ -184,7 +196,7 @@ export function Quit():Promise<void>;
 
 export function QuitterDecouverte():Promise<void>;
 
-export function RattacherPiece(arg1:string,arg2:number,arg3:string):Promise<ged.Resultat>;
+export function RattacherPieceEnAttente(arg1:number,arg2:number):Promise<ged.Resultat>;
 
 export function Reclasser(arg1:Array<number>):Promise<number>;
 
@@ -223,6 +235,8 @@ export function StockageParDefaut():Promise<string>;
 export function SupprimerCategorie(arg1:number,arg2:number):Promise<void>;
 
 export function SupprimerDossier(arg1:number):Promise<void>;
+
+export function SupprimerPieceEnAttente(arg1:number):Promise<void>;
 
 export function SupprimerSignataire(arg1:string,arg2:number):Promise<void>;
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   // Structure de l'application : menu latéral, barre supérieure et page courante.
-  import { CalendarDays, CircleHelp, Sparkles, DatabaseBackup, DatabaseZap, FilePlus2, Files, FolderKanban, Info, LayoutDashboard, Moon, Paperclip, PenLine, Power, Settings, ShieldCheck, Sun } from '@lucide/svelte'
+  import { CalendarDays, CircleHelp, Sparkles, DatabaseBackup, DatabaseZap, Download, FilePlus2, Files, FolderKanban, Info, LayoutDashboard, Moon, Paperclip, PenLine, Power, Settings, ShieldCheck, Sun, X } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { Api } from './lib/api'
   import logo from './assets/logo.svg'
@@ -88,7 +88,10 @@
     installee = info.installee
     // Lecture des documents scannés en arrière-plan, une fois la base ouverte.
     if (!info.erreur && !info.aChoisir && !info.aConvertir) demarrerReconnaissance()
+    // Nouvelle version publiée sur GitHub (réglage dans Paramètres › Général).
+    void Api.ChercherNouvelleVersion().then((n) => (nouvelle = n))
   })
+  let nouvelle = $state<{ version: string; adresse: string } | null>(null)
   // Message laissé avant un rechargement (déplacement des données).
   const message = sessionStorage.getItem('organact-message')
   if (message) {
@@ -153,6 +156,14 @@
       {:else}
         <div class="flex-1"></div>
       {/if}
+      {#if nouvelle}
+        <div class="flex shrink-0 items-center gap-1 rounded-control border border-primary/30 bg-primary-soft pl-3 text-[12.5px]">
+          <Download size={14} class="text-primary" />
+          <span>Organ'act {nouvelle.version} est disponible.</span>
+          <button class="btn btn-ghost btn-sm text-primary" onclick={() => Api.OuvrirNouvelleVersion(nouvelle!.adresse)} title="Ouvrir la page de la version sur GitHub (rien n'est installé automatiquement)">Voir la version</button>
+          <button class="btn btn-ghost btn-icon btn-sm" onclick={() => (nouvelle = null)} title="Masquer jusqu'à la prochaine ouverture" aria-label="Masquer"><X size={13} /></button>
+        </div>
+      {/if}
       <button class="btn btn-ghost btn-icon" onclick={() => setTheme(isDark ? 'light' : 'dark')} title={isDark ? 'Passer en mode clair' : 'Passer en mode sombre'} aria-label="Changer de thème">
         {#if isDark}<Sun size={17} />{:else}<Moon size={17} />{/if}
       </button>
@@ -163,7 +174,7 @@
         {#if aChoisir}
           <PremierLancement />
         {:else if aConvertir}
-          <Conversion {version} {stockage} />
+          <Conversion {version} {stockage} format={aConvertir} />
         {:else if erreur}
           <div class="card mx-auto mt-10 max-w-2xl p-6">
             <div class="flex items-start gap-3">

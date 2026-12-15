@@ -3,9 +3,6 @@ package ged
 import (
 	"errors"
 	"fmt"
-	"math"
-	"path"
-	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -18,8 +15,8 @@ import (
 )
 
 // Pièces jointes à rattacher : un fichier reçu à part (scan, photo, PDF) est
-// rapproché des actes auxquels il manque une pièce jointe, d'après les mots
-// qu'il partage avec eux (objet, délibération, texte du PDF de l'acte).
+// rapproché des actes auxquels il manque une pièce jointe, d'après les
+// caractéristiques qu'il partage avec eux (voir indices.go).
 
 // DefinirPJIndisponible signale (ou non) que les pièces jointes annoncées
 // d'un acte ne seront pas fournies : il ne figure plus parmi les actes à
@@ -83,6 +80,12 @@ func (g *GED) ArchiverActes(ids []int64, archiver bool, motif string) error {
 					continue
 				}
 				a.ArchiveLe, a.ArchiveMotif = "", ""
+				// Un acte classé sans suite n'a jamais été affiché : il
+				// reçoit sa date d'affichage en revenant en vigueur.
+				if a.AfficheLe == "" {
+					g.afficher(q, a, dateSeance(q, a), false)
+					detail += ", affiché le " + dateFr(a.AfficheLe)
+				}
 			}
 			if err := store.UpdateActe(q, a); err != nil {
 				return err
@@ -114,6 +117,14 @@ type ActeACompleter struct {
 	// MotsCommuns : mots partagés par le fichier et l'acte, les plus
 	// significatifs d'abord.
 	MotsCommuns []string `json:"motsCommuns"`
+	// Categorie : catégorie de l'acte.
+	Categorie string `json:"categorie"`
+	// Raisons : caractéristiques communes avec le fichier (« même dossier
+	// que l'acte », « montant 1 250 € »…), les plus fortes d'abord.
+	Raisons []string `json:"raisons"`
+	// AutreCategorie : l'acte n'est pas de la catégorie du fichier ; il n'est
+	// proposé que sur des indices sûrs.
+	AutreCategorie bool `json:"autreCategorie"`
 }
 
 // ActesACompleter renvoie les actes auxquels il manque des pièces jointes
@@ -126,103 +137,9 @@ func (g *GED) ActesACompleter() ([]ActeACompleter, error) {
 	out := make([]ActeACompleter, 0, len(l))
 	for _, r := range l {
 		out = append(out, ActeACompleter{ID: r.ID, Numero: r.Numero, Annee: r.Annee, Objet: r.Objet, Titre: r.Titre,
-			Manquantes: r.PJAttendues - r.PJPresentes, MotsCommuns: []string{}})
+			Manquantes: r.PJAttendues - r.PJPresentes, MotsCommuns: []string{}, Raisons: []string{}, Categorie: r.Categorie})
 	}
 	return out, nil
-}
-
-// ProposerActes classe les actes à compléter selon leur ressemblance avec
-// le texte d'un fichier (et son nom). Seuls les actes qui partagent des mots
-// significatifs avec lui sont renvoyés, les plus proches d'abord.
-func (g *GED) ProposerActes(texte, nomFichier string, limite int) ([]ActeACompleter, error) {
-	actes, err := g.ActesACompleter()
-	if err != nil || len(actes) == 0 {
-		return []ActeACompleter{}, err
-	}
-	q := g.st.DB()
-	// Mots de chaque acte : objet, titre, délibération et champs (poids 2),
-	// texte du PDF de l'acte (poids 1).
-	motsActes := make([]map[string]float64, len(actes))
-	df := map[string]int{}
-	for i, r := range actes {
-		m := map[string]float64{}
-		a, err := store.ActeParID(q, r.ID)
-		if err != nil || a == nil {
-			continue
-		}
-		for _, w := range mots(a.Objet + " " + titreActe(a) + " " + a.Deliberation + " " + valeursDetails(a.Details) + " " + path.Base(a.Dossier)) {
-			m[w] = 2
-		}
-		if docs, err := store.DocumentsActe(q, a.ID); err == nil {
-			for _, d := range docs {
-				if d.Role != store.RoleActe {
-					continue
-				}
-				if t, err := store.TexteDocument(q, d.ID); err == nil {
-					for _, w := range mots(t) {
-						if m[w] == 0 {
-							m[w] = 1
-						}
-					}
-				}
-			}
-		}
-		motsActes[i] = m
-		for w := range m {
-			df[w]++
-		}
-	}
-	fichier := map[string]bool{}
-	for _, w := range mots(texte + " " + strings.TrimSuffix(nomFichier, path.Ext(nomFichier))) {
-		fichier[w] = true
-	}
-	n := float64(len(actes))
-	var out []ActeACompleter
-	for i, r := range actes {
-		type contribution struct {
-			mot   string
-			poids float64
-		}
-		var communs []contribution
-		for w, poids := range motsActes[i] {
-			if fichier[w] {
-				// Un mot présent dans tous les actes ne départage rien.
-				idf := math.Log(1 + n/float64(df[w]))
-				communs = append(communs, contribution{w, poids * idf})
-			}
-		}
-		if len(communs) == 0 {
-			continue
-		}
-		sort.Slice(communs, func(x, y int) bool {
-			if communs[x].poids != communs[y].poids {
-				return communs[x].poids > communs[y].poids
-			}
-			return communs[x].mot < communs[y].mot
-		})
-		for _, c := range communs {
-			r.Score += c.poids
-		}
-		for _, c := range communs[:min(len(communs), 6)] {
-			r.MotsCommuns = append(r.MotsCommuns, c.mot)
-		}
-		out = append(out, r)
-	}
-	sort.SliceStable(out, func(x, y int) bool { return out[x].Score > out[y].Score })
-	// Écarte les rapprochements trop faibles par rapport au meilleur.
-	var garde []ActeACompleter
-	for _, r := range out {
-		if r.Score >= 1.5 && r.Score >= out[0].Score/4 {
-			garde = append(garde, r)
-		}
-	}
-	if limite > 0 && len(garde) > limite {
-		garde = garde[:limite]
-	}
-	if garde == nil {
-		garde = []ActeACompleter{}
-	}
-	return garde, nil
 }
 
 // valeursDetails renvoie les valeurs des champs propres au modèle d'acte

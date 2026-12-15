@@ -24,7 +24,7 @@ export const emetteurs: Record<string, string> = {
   CE: "Chef d'établissement",
 }
 
-/** Libellés des statuts de suivi. */
+/** Libellés des statuts de suivi (les anciens statuts ne subsistent que dans les sauvegardes d'avant la version 1.2.2). */
 export const statuts: Record<string, string> = {
   importe: 'Importé',
   affichable: 'Affichable',
@@ -32,12 +32,12 @@ export const statuts: Record<string, string> = {
   sans_suite: 'Classé sans suite',
 }
 
-/** Couleur du badge de chaque statut. */
-export const badgesStatut: Record<string, string> = {
-  importe: 'badge-neutral',
-  affichable: 'badge-warning',
-  affiche: 'badge-success',
-  sans_suite: 'badge-danger',
+/** Suivi d'un acte : affiché (date arrivée), à afficher (date à venir) ou archivé. */
+export function suivi(a: { archiveLe: string; afficheLe: string }): { libelle: string; badge: string; date: string } {
+  if (a.archiveLe) return { libelle: 'Archivé', badge: 'badge-neutral', date: '' }
+  if (a.afficheLe > aujourdhuiISO()) return { libelle: 'À afficher', badge: 'badge-warning', date: a.afficheLe }
+  if (a.afficheLe) return { libelle: 'Affiché', badge: 'badge-success', date: a.afficheLe }
+  return { libelle: 'Sans date', badge: 'badge-neutral', date: '' }
 }
 
 /** Modes d'affichage d'un acte. */

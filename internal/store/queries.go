@@ -23,12 +23,23 @@ const (
 	RoleAutre       = "autre"
 )
 
-// Statuts de suivi d'un acte (voir le cahier des charges, section 5).
+// Statuts de suivi d'un acte. Depuis le format 10, un acte est affiché dès
+// son dépôt (à une date calculée ou à sa date d'import), ou archivé ; les
+// autres statuts ne subsistent que dans les bases d'avant, que la migration
+// 10 convertit.
 const (
 	StatutImporte    = "importe"
 	StatutAffichable = "affichable"
 	StatutAffiche    = "affiche"
 	StatutSansSuite  = "sans_suite"
+)
+
+// Filtres de la liste sur la date d'affichage (FiltreActes.Statut).
+const (
+	// FiltreAVenir : actes dont la date d'affichage n'est pas encore arrivée.
+	FiltreAVenir = "a_venir"
+	// FiltreEnVigueur : actes affichés dont la date est arrivée.
+	FiltreEnVigueur = "en_vigueur"
 )
 
 // Q est ce qu'ont en commun la base et une transaction : les fonctions de
@@ -230,6 +241,10 @@ type Acte struct {
 	Statut        string `json:"statut"`
 	AfficheLe     string `json:"afficheLe"`
 	AfficheMode   string `json:"afficheMode"`
+	// AfficheCalcul explique une date d'affichage calculée (« séance du
+	// 29/06/2026 + 15 jours, acte transmis ») ; vide pour une date saisie,
+	// qu'aucun recalcul ne remplace.
+	AfficheCalcul string `json:"afficheCalcul"`
 	Notes         string `json:"notes"`
 	Dossier       string `json:"dossier"`    // relatif au dossier de stockage
 	EtatDemact    string `json:"etatDemact"` // « Validé »… lu dans l'export CSV
@@ -249,14 +264,14 @@ type Acte struct {
 }
 
 const acteCols = `id, uai, annee, numero, emetteur, transmissible, objet, COALESCE(seance_id, 0), remplace,
-	pj_attendues, deliberation, details, COALESCE(categorie_id, 0), statut, affiche_le, affiche_mode, notes,
+	pj_attendues, deliberation, details, COALESCE(categorie_id, 0), statut, affiche_le, affiche_mode, affiche_calcul, notes,
 	dossier, etat_demact, verse_le, publier_notifie, pj_indisponible, archive_le, archive_motif, cree_le, modifie_le`
 
 func scanActe(sc interface{ Scan(...any) error }) (*Acte, error) {
 	a := &Acte{}
 	err := sc.Scan(&a.ID, &a.UAI, &a.Annee, &a.Numero, &a.Emetteur, &a.Transmissible, &a.Objet, &a.SeanceID,
 		&a.Remplace, &a.PJAttendues, &a.Deliberation, &a.Details, &a.CategorieID, &a.Statut, &a.AfficheLe,
-		&a.AfficheMode, &a.Notes, &a.Dossier, &a.EtatDemact, &a.VerseLe, &a.PublierNotifie, &a.PJIndisponible, &a.ArchiveLe, &a.ArchiveMotif, &a.CreeLe, &a.ModifieLe)
+		&a.AfficheMode, &a.AfficheCalcul, &a.Notes, &a.Dossier, &a.EtatDemact, &a.VerseLe, &a.PublierNotifie, &a.PJIndisponible, &a.ArchiveLe, &a.ArchiveMotif, &a.CreeLe, &a.ModifieLe)
 	return a, err
 }
 
@@ -282,17 +297,17 @@ func ActeParRef(q Q, uai, annee, numero string) (*Acte, error) {
 func InsertActe(q Q, a *Acte) error {
 	a.CreeLe, a.ModifieLe = now(), now()
 	if a.Statut == "" {
-		a.Statut = StatutImporte
+		a.Statut = StatutAffiche
 	}
 	if a.Details == "" {
 		a.Details = "{}"
 	}
 	res, err := q.ExecContext(bg, `INSERT INTO actes (uai, annee, numero, emetteur, transmissible, objet, seance_id, remplace,
-		pj_attendues, deliberation, details, categorie_id, statut, affiche_le, affiche_mode, notes, dossier, etat_demact, verse_le, publier_notifie, pj_indisponible, archive_le, archive_motif, cree_le, modifie_le)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		pj_attendues, deliberation, details, categorie_id, statut, affiche_le, affiche_mode, affiche_calcul, notes, dossier, etat_demact, verse_le, publier_notifie, pj_indisponible, archive_le, archive_motif, cree_le, modifie_le)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		a.UAI, a.Annee, a.Numero, a.Emetteur, a.Transmissible, a.Objet, nullID(a.SeanceID), a.Remplace,
 		a.PJAttendues, a.Deliberation, a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode,
-		a.Notes, a.Dossier, a.EtatDemact, a.VerseLe, a.PublierNotifie, a.PJIndisponible, a.ArchiveLe, a.ArchiveMotif, a.CreeLe, a.ModifieLe)
+		a.AfficheCalcul, a.Notes, a.Dossier, a.EtatDemact, a.VerseLe, a.PublierNotifie, a.PJIndisponible, a.ArchiveLe, a.ArchiveMotif, a.CreeLe, a.ModifieLe)
 	if err != nil {
 		return err
 	}
@@ -305,9 +320,9 @@ func UpdateActe(q Q, a *Acte) error {
 	a.ModifieLe = now()
 	_, err := q.ExecContext(bg, `UPDATE actes SET emetteur = ?, transmissible = ?, objet = ?, seance_id = ?, remplace = ?,
 		pj_attendues = ?, deliberation = ?, details = ?, categorie_id = ?, statut = ?, affiche_le = ?, affiche_mode = ?,
-		notes = ?, dossier = ?, etat_demact = ?, verse_le = ?, publier_notifie = ?, pj_indisponible = ?, archive_le = ?, archive_motif = ?, modifie_le = ? WHERE id = ?`,
+		affiche_calcul = ?, notes = ?, dossier = ?, etat_demact = ?, verse_le = ?, publier_notifie = ?, pj_indisponible = ?, archive_le = ?, archive_motif = ?, modifie_le = ? WHERE id = ?`,
 		a.Emetteur, a.Transmissible, a.Objet, nullID(a.SeanceID), a.Remplace, a.PJAttendues, a.Deliberation,
-		a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode, a.Notes, a.Dossier, a.EtatDemact, a.VerseLe,
+		a.Details, nullID(a.CategorieID), a.Statut, a.AfficheLe, a.AfficheMode, a.AfficheCalcul, a.Notes, a.Dossier, a.EtatDemact, a.VerseLe,
 		a.PublierNotifie, a.PJIndisponible, a.ArchiveLe, a.ArchiveMotif, a.ModifieLe, a.ID)
 	return err
 }
@@ -338,9 +353,6 @@ type ActeResume struct {
 	// générique (« Passation de conventions… ») la première ligne utile de
 	// la délibération.
 	Titre string `json:"titre"`
-	// Proposition de statut, calculée d'après les documents (voir ged.Proposer).
-	Proposition       string `json:"proposition"`
-	PropositionRaison string `json:"propositionRaison"`
 }
 
 // FiltreActes restreint la liste des actes. Les champs vides ne filtrent pas.
@@ -405,7 +417,15 @@ func ListeActes(q Q, f FiltreActes) ([]ActeResume, error) {
 		query += " AND a.categorie_id = ?"
 		args = append(args, f.CategorieID)
 	}
-	if f.Statut != "" {
+	switch f.Statut {
+	case "":
+	case FiltreAVenir:
+		query += " AND a.statut = ? AND a.affiche_le > ?"
+		args = append(args, StatutAffiche, time.Now().Format("2006-01-02"))
+	case FiltreEnVigueur:
+		query += " AND a.statut = ? AND a.affiche_le <> '' AND a.affiche_le <= ?"
+		args = append(args, StatutAffiche, time.Now().Format("2006-01-02"))
+	default:
 		query += " AND a.statut = ?"
 		args = append(args, f.Statut)
 	}
@@ -673,4 +693,23 @@ func JournalActe(q Q, acteID int64) ([]EntreeJournal, error) {
 		out = append(out, e)
 	}
 	return out, rows.Err()
+}
+
+// PiecesEnAttente renvoie les pièces jointes en attente d'un acte (déposées
+// avant lui, ou sans acte reconnu), les plus anciennes d'abord.
+func PiecesEnAttente(q Q) ([]Document, error) {
+	return scanDocuments(q.QueryContext(bg, "SELECT "+documentCols+" FROM documents WHERE acte_id IS NULL AND role = ? ORDER BY id", RolePieceJointe))
+}
+
+// RattacherDocument range un document (pièce en attente) avec un acte, à
+// son nouvel emplacement et à son rang.
+func RattacherDocument(q Q, id, acteID int64, chemin string, ordre int) error {
+	_, err := q.ExecContext(bg, "UPDATE documents SET chemin = ?, acte_id = ?, ordre = ? WHERE id = ?", chemin, nullID(acteID), ordre, id)
+	return err
+}
+
+// DocumentsParDossierOrigine renvoie les documents importés depuis un
+// dossier (détail « dossierOrigine »).
+func DocumentsParDossierOrigine(q Q, dossier string) ([]Document, error) {
+	return scanDocuments(q.QueryContext(bg, "SELECT "+documentCols+" FROM documents WHERE json_extract(details, '$.dossierOrigine') = ?", dossier))
 }

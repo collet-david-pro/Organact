@@ -1,14 +1,14 @@
 <script lang="ts">
   // Fiche d'un acte : informations lues dans Dém'Act, catégorie, documents
   // rangés, et ajout des pièces jointes (glisser-déposer ou sélection).
-  import { Archive, ArrowDown, ArrowLeft, ArrowUp, Ban, Check, ExternalLink, FileStack, FileText, FileType2, FolderOpen, FolderPlus, Globe, History, Lightbulb, Link2, Loader2, Megaphone, Paperclip, PenLine, RefreshCw, RotateCcw, StickyNote, Trash2, Upload, X } from '@lucide/svelte'
+  import { Archive, ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, ChevronRight, ExternalLink, FileStack, FileText, FileType2, FolderOpen, FolderPlus, Globe, History, Link2, Loader2, Megaphone, Paperclip, PenLine, RefreshCw, RotateCcw, StickyNote, Trash2, Upload, X } from '@lucide/svelte'
   import { onDestroy, onMount } from 'svelte'
-  import { Api, badgesStatut, dateFr, emetteurs, modesAffichage, statuts, type Categorie, type Fiche } from '../lib/api'
+  import { Api, dateFr, emetteurs, modesAffichage, statuts, suivi, type Categorie, type Fiche } from '../lib/api'
   import AffichageDialog from '../lib/components/AffichageDialog.svelte'
   import ArchivageDialog from '../lib/components/ArchivageDialog.svelte'
   import Modal from '../lib/components/Modal.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
-  import { confirm, navigate, notify, ouvrirApercu, route } from '../lib/state.svelte'
+  import { confirm, listeActes, navigate, notify, ouvrirApercu, route } from '../lib/state.svelte'
   import { store } from '../lib/wailsjs/go/models'
   import { OnFileDrop, OnFileDropOff } from '../lib/wailsjs/runtime/runtime'
 
@@ -103,7 +103,7 @@
     try {
       const id = await Api.CombinerActe(acteIdNum, choix.filter((c) => c.coche).map((c) => c.id), pageGarde)
       combineOuvert = false
-      notify('PDF combiné enregistré dans le dossier de l’acte')
+      notify("PDF combiné enregistré dans le dossier de l'acte ; ses pièces jointes passent en publique et il rejoint le dossier public avec l'acte")
       await charger()
       await Api.OuvrirDocument(id)
     } catch (e) {
@@ -113,6 +113,21 @@
     }
   }
   const acteIdNum = id
+
+  // Acte précédent et suivant, dans l'ordre de la liste des actes (filtres compris).
+  const position = listeActes.ids.indexOf(id)
+  const precedent = position > 0 ? listeActes.ids[position - 1] : 0
+  const suivant = position >= 0 && position < listeActes.ids.length - 1 ? listeActes.ids[position + 1] : 0
+  function raccourci(e: KeyboardEvent) {
+    if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
+    const cible = e.target as HTMLElement | null
+    if (cible && (cible.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(cible.tagName))) return
+    const autre = e.key === 'ArrowLeft' ? precedent : suivant
+    if (autre) {
+      e.preventDefault()
+      navigate('acte', { acteId: autre })
+    }
+  }
 
   // Conversion des documents Word (avec Word ou LibreOffice, s'ils sont installés).
   let moteur = $state('')
@@ -217,10 +232,10 @@
 
   // Suivi de l'affichage.
   let affichageOuvert = $state(false)
-  async function statut(s: string, date = '', mode = '') {
+  async function afficher(date: string, mode: string, calculer: boolean) {
     try {
-      await Api.ChangerStatut({ actes: [id], statut: s, date, mode })
-      notify(`Statut : ${statuts[s].toLowerCase()}`)
+      await Api.ChangerStatut({ actes: [id], statut: 'affiche', date, mode, calculer })
+      notify(calculer ? "Date d'affichage recalculée" : `Affiché le ${dateFr(date)}`)
       await charger()
     } catch (e) {
       notify(String(e), 'error')
@@ -244,6 +259,7 @@
   const vote = $derived(fiche?.details?.vote as Record<string, number> | undefined)
   const champs = $derived(Object.entries((fiche?.details?.champs as Record<string, string> | undefined) ?? {}))
   const bordereaux = $derived(fiche?.documents.filter((d) => d.role === 'bordereau') ?? [])
+  const suiviActe = $derived(suivi({ archiveLe: fiche?.acte.archiveLe ?? '', afficheLe: fiche?.acte.afficheLe ?? '' }))
 
   // Dossier public : l'acte affiché y est copié, avec les pièces cochées.
   const piecesJointes = $derived(fiche?.documents.filter((d) => d.role === 'piece_jointe') ?? [])
@@ -339,9 +355,18 @@
   }
 </script>
 
-<svelte:window ondragenter={() => (survol = true)} ondragleave={(e) => { if (!e.relatedTarget) survol = false }} />
+<svelte:window ondragenter={() => (survol = true)} ondragleave={(e) => { if (!e.relatedTarget) survol = false }} onkeydown={raccourci} />
 
-<button class="btn btn-ghost btn-sm mb-3 -ml-2" onclick={() => navigate('actes')}><ArrowLeft size={15} />Actes</button>
+<div class="mb-3 flex items-center justify-between gap-2">
+  <button class="btn btn-ghost btn-sm -ml-2" onclick={() => navigate('actes')}><ArrowLeft size={15} />Actes</button>
+  {#if position >= 0}
+    <div class="flex items-center gap-1 text-[12.5px] text-muted">
+      <button class="btn btn-ghost btn-sm" disabled={!precedent} onclick={() => precedent && navigate('acte', { acteId: precedent })} title="Acte précédent de la liste (Alt + flèche gauche)"><ChevronLeft size={15} />Précédent</button>
+      <span>{position + 1} / {listeActes.ids.length}</span>
+      <button class="btn btn-ghost btn-sm" disabled={!suivant} onclick={() => suivant && navigate('acte', { acteId: suivant })} title="Acte suivant de la liste (Alt + flèche droite)">Suivant<ChevronRight size={15} /></button>
+    </div>
+  {/if}
+</div>
 
 {#if fiche}
   {@const a = fiche.acte}
@@ -476,35 +501,16 @@
       <div class="card space-y-3 p-5 text-[13px]">
         <div class="flex items-center justify-between">
           <h2 class="section-title">Suivi</h2>
-          <span class="badge {badgesStatut[a.statut]}">{statuts[a.statut] ?? a.statut}</span>
+          <span class="badge {suiviActe.badge}">{suiviActe.libelle}</span>
         </div>
-        {#if a.statut === 'affiche'}
-          <p>{modesAffichage[a.afficheMode] ?? 'Affiché'} le {dateFr(a.afficheLe)}</p>
+        {#if !a.archiveLe && a.afficheLe}
+          <div>
+            <p>{modesAffichage[a.afficheMode] ?? 'Affichage'} {suiviActe.libelle === 'À afficher' ? 'à partir du' : 'le'} {dateFr(a.afficheLe)}</p>
+            <p class="text-[12px] text-muted">{a.afficheCalcul ? `Date calculée : ${a.afficheCalcul}.` : 'Date saisie.'}</p>
+          </div>
+          <button class="btn btn-secondary btn-sm justify-start" onclick={() => (affichageOuvert = true)}><Megaphone size={14} />Modifier la date ou le mode…</button>
         {/if}
         {#if a.etatDemact}<p class="text-muted">État Dém'Act (export) : {a.etatDemact}</p>{/if}
-        {#if fiche.proposition}
-          <div class="alert alert-info flex gap-2 text-[12.5px]">
-            <Lightbulb size={15} class="mt-0.5 shrink-0" />
-            <div>
-              <p>Proposé : <span class="font-medium">{statuts[fiche.proposition.statut]}</span> ({fiche.proposition.raison}).</p>
-              <button class="btn btn-secondary btn-sm mt-2" onclick={() => statut(fiche!.proposition!.statut)}><Check size={14} />Confirmer</button>
-            </div>
-          </div>
-        {/if}
-        <div class="flex flex-col gap-1.5">
-          {#if a.statut === 'importe'}
-            <button class="btn btn-secondary btn-sm justify-start" onclick={() => statut('affichable')} title="L'acte figure dans le menu « Actes affichables » de Dém'Act">
-              <Check size={14} />Présent dans les actes affichables
-            </button>
-          {/if}
-          {#if a.statut === 'importe' || a.statut === 'affichable'}
-            <button class="btn btn-primary btn-sm justify-start" onclick={() => (affichageOuvert = true)}><Megaphone size={14} />Marquer affiché…</button>
-            <button class="btn btn-ghost btn-sm justify-start" onclick={() => statut('sans_suite')}><Ban size={14} />Classer sans suite</button>
-          {/if}
-          {#if a.statut !== 'importe'}
-            <button class="btn btn-ghost btn-sm justify-start" onclick={() => statut('importe')}><RotateCcw size={14} />Revenir à « importé »</button>
-          {/if}
-        </div>
         <div class="border-t border-line pt-3">
           {#if a.archiveLe}
             <p class="flex items-center gap-1.5 font-medium"><Archive size={14} />Archivé le {dateFr(a.archiveLe)}</p>
@@ -541,7 +547,7 @@
           {:else if pub.publie}
             <p class="text-muted">L'acte{signe ? ', dans sa version signée,' : ''} figure dans le dossier public : <span class="break-all">{pub.dossier}</span>.</p>
           {:else}
-            <p class="text-muted">{pub.raison[0].toUpperCase() + pub.raison.slice(1)}.{a.statut !== 'affiche' && a.statut !== 'sans_suite' ? ' Il sera publié une fois marqué « affiché ».' : ''}</p>
+            <p class="text-muted">{pub.raison[0].toUpperCase() + pub.raison.slice(1)}.</p>
           {/if}
           {#if a.statut === 'affiche' && a.afficheMode === 'notification'}
             <label class="flex cursor-pointer items-start gap-2 rounded-control border border-line p-2.5">
@@ -551,6 +557,12 @@
                 <span class="block text-[12px] text-muted">Une décision notifiée à l'intéressé n'est jamais publiée sans ce choix. Vérifiez qu'elle peut être rendue publique (données personnelles).</span>
               </span>
             </label>
+          {/if}
+          {#if pub.active && (pub.combine || pub.combineRaison)}
+            <p class="flex items-start gap-1.5 {pub.combine ? 'text-muted' : 'text-warning'}">
+              <FileStack size={14} class="mt-0.5 shrink-0" />
+              <span>PDF combiné : {pub.combine ? 'publié avec l\'acte' : pub.combineRaison}.</span>
+            </p>
           {/if}
           {#if piecesJointes.length}
             <div class="border-t border-line pt-2.5">
@@ -661,6 +673,10 @@
     {/each}
   </div>
   <label class="mt-4 flex cursor-pointer items-center gap-2 text-[13px]"><input type="checkbox" bind:checked={pageGarde} />Page de garde avec sommaire</label>
+  <p class="hint mt-2">
+    Le PDF combiné est publié dans le dossier public avec l'acte, et remplacé à chaque génération. Les pièces jointes cochées ici passent en « publique ». Si
+    vous en décochez une ensuite, le PDF combiné est retiré du dossier public jusqu'à la génération suivante.
+  </p>
   {#snippet footer()}
     <button class="btn btn-secondary" onclick={() => (combineOuvert = false)}>Annuler</button>
     <button class="btn btn-primary" disabled={generation || !choix.some((c) => c.coche)} onclick={generer}>
@@ -671,4 +687,4 @@
 
 <ArchivageDialog bind:open={archivageOuvert} onvalider={(motif) => archiver(true, motif)} />
 
-<AffichageDialog bind:open={affichageOuvert} onvalider={(date, mode) => statut('affiche', date, mode)} />
+<AffichageDialog bind:open={affichageOuvert} dateActuelle={fiche?.acte.afficheLe ?? ''} modeActuel={fiche?.acte.afficheMode ?? ''} onvalider={afficher} />

@@ -4,6 +4,7 @@
 
 # --- Documents de travail privés (cahier des charges, notes) ---
 _prive/
+/TODO.md
 
 # --- Fichiers de test (peuvent contenir de vrais actes) ---
 donnees_test/

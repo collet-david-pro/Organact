@@ -119,3 +119,59 @@ func TestBaseRecenteRefusee(t *testing.T) {
 		t.Error("la base d'une version plus récente a été modifiée")
 	}
 }
+
+// TestConversionAffichage : au format 10, un acte est affiché ou archivé.
+// Les actes importés ou affichables passent en « affiché » à leur date
+// d'import ; un acte classé sans suite est archivé ; les actes déjà
+// affichés gardent leur date.
+func TestConversionAffichage(t *testing.T) {
+	root := t.TempDir()
+	p := creerBaseAncienne(t, root, 9)
+	db, err := sql.Open("sqlite", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`UPDATE actes SET statut = 'importe', cree_le = '2026-03-02 10:00:00' WHERE id = 1`,
+		`INSERT INTO actes (id, uai, annee, numero, statut, cree_le, modifie_le) VALUES (2, '0999999Z', '2025-2026', '8', 'affichable', '2026-03-05 09:00:00', '2026-03-05 09:00:00')`,
+		`INSERT INTO actes (id, uai, annee, numero, statut, affiche_le, affiche_mode, cree_le, modifie_le) VALUES (3, '0999999Z', '2025-2026', '9', 'affiche', '2026-04-20', 'publication', '2026-03-05 09:00:00', '2026-04-20 09:00:00')`,
+		`INSERT INTO actes (id, uai, annee, numero, statut, cree_le, modifie_le) VALUES (4, '0999999Z', '2025-2026', '10', 'sans_suite', '2026-03-05 09:00:00', '2026-03-06 09:00:00')`,
+		`INSERT INTO actes (id, uai, annee, numero, statut, archive_le, archive_motif, cree_le, modifie_le) VALUES (5, '0999999Z', '2025-2026', '11', 'importe', '2026-05-01', 'remplacé', '2026-03-05 09:00:00', '2026-05-01 09:00:00')`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db.Close()
+
+	st, err := Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	attendu := []struct {
+		id                         int64
+		afficheLe, mode, archiveLe string
+	}{
+		{1, "2026-03-02", "affichage", ""},
+		{2, "2026-03-05", "affichage", ""},
+		{3, "2026-04-20", "publication", ""},
+		{4, "", "", "2026-03-06"},
+		{5, "2026-03-05", "affichage", "2026-05-01"},
+	}
+	for _, c := range attendu {
+		a, err := ActeParID(st.DB(), c.id)
+		if err != nil || a == nil {
+			t.Fatalf("acte %d : %v", c.id, err)
+		}
+		if a.Statut != StatutAffiche || a.AfficheLe != c.afficheLe || a.AfficheMode != c.mode || a.ArchiveLe != c.archiveLe || a.AfficheCalcul != "" {
+			t.Errorf("acte %d : %+v", c.id, a)
+		}
+	}
+	if a, _ := ActeParID(st.DB(), 4); a.ArchiveMotif != "classé sans suite" {
+		t.Errorf("motif de l'acte classé sans suite : %q", a.ArchiveMotif)
+	}
+	if a, _ := ActeParID(st.DB(), 5); a.ArchiveMotif != "remplacé" {
+		t.Errorf("motif d'un acte déjà archivé remplacé : %q", a.ArchiveMotif)
+	}
+}

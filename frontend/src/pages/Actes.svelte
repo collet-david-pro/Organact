@@ -1,15 +1,16 @@
 <script lang="ts">
   // Liste des actes : filtres (année, catégorie, statut, pièces jointes
   // manquantes), recherche dans le texte de tous les documents, et actions
-  // de suivi sur une sélection d'actes.
-  import { Archive, BookText, FilePlus2, Files, FolderPlus, Lightbulb, Megaphone, Paperclip, Search } from '@lucide/svelte'
-  import { Api, badgesStatut, dateFr, emetteurs, statuts, type ActeResume, type Categorie } from '../lib/api'
+  // de suivi sur une sélection d'actes. Les filtres sont gardés quand on
+  // revient sur la liste ; la fiche d'un acte suit l'ordre de la liste.
+  import { Archive, BookText, FilePlus2, Files, FolderPlus, Megaphone, Paperclip, Search } from '@lucide/svelte'
+  import { Api, dateFr, emetteurs, suivi, type ActeResume, type Categorie } from '../lib/api'
   import AffichageDialog from '../lib/components/AffichageDialog.svelte'
   import ArchivageDialog from '../lib/components/ArchivageDialog.svelte'
   import EmptyState from '../lib/components/EmptyState.svelte'
   import Modal from '../lib/components/Modal.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
-  import { navigate, notify, route } from '../lib/state.svelte'
+  import { listeActes, navigate, notify, route } from '../lib/state.svelte'
   import { store } from '../lib/wailsjs/go/models'
 
   let actes = $state<ActeResume[]>([])
@@ -18,13 +19,21 @@
   let charge = $state(false)
   let version = $state(0)
 
-  let annee = $state('')
-  let categorieId = $state(0)
-  let statut = $state(route.params.aVerser ? 'a_verser' : (route.params.statut ?? ''))
-  let texte = $state('')
-  let pjManquantes = $state(route.params.pjManquantes ?? false)
+  // Filtres demandés par un lien (accueil…) : liste neuve ; sinon, ceux de
+  // la dernière visite.
+  const p = route.params
+  const demandes = p.aVerser || p.statut || p.pjManquantes || p.archives
+  const garde = !demandes ? listeActes.filtres : null
+  let annee = $state(garde?.annee ?? '')
+  let categorieId = $state(garde?.categorieId ?? 0)
+  let statut = $state(garde?.statut ?? (p.aVerser ? 'a_verser' : (p.statut ?? '')))
+  let texte = $state(garde?.texte ?? '')
+  let pjManquantes = $state(garde?.pjManquantes ?? p.pjManquantes ?? false)
   // Actes archivés (remplacés, plus en vigueur) : affichés seulement sur demande.
-  let archives = $state(route.params.archives ?? false)
+  let archives = $state(garde?.archives ?? p.archives ?? false)
+  $effect(() => {
+    listeActes.filtres = { annee, categorieId, statut, texte, pjManquantes, archives }
+  })
 
   let selection = $state<Set<number>>(new Set())
   let affichageOuvert = $state(false)
@@ -44,6 +53,7 @@
       Api.ListeActes(f)
         .then((l) => {
           actes = l
+          listeActes.ids = l.map((a) => a.id)
           charge = true
           selection = new Set([...selection].filter((id) => l.some((a) => a.id === id)))
         })
@@ -53,7 +63,6 @@
 
   const filtre = $derived(annee !== '' || categorieId !== 0 || statut !== '' || texte !== '' || pjManquantes || archives)
   const tousCoches = $derived(actes.length > 0 && actes.every((a) => selection.has(a.id)))
-  const propositionsSelection = $derived(actes.filter((a) => selection.has(a.id) && a.proposition))
 
   function basculer(id: number) {
     const s = new Set(selection)
@@ -62,10 +71,11 @@
     selection = s
   }
 
-  async function appliquer(statutCible: string, ids = [...selection], date = '', mode = '') {
+  async function afficher(date: string, mode: string, calculer: boolean) {
+    const ids = [...selection]
     try {
-      await Api.ChangerStatut({ actes: ids, statut: statutCible, date, mode })
-      notify(`${ids.length} acte(s) : ${statuts[statutCible].toLowerCase()}`)
+      await Api.ChangerStatut({ actes: ids, statut: 'affiche', date, mode, calculer })
+      notify(`${ids.length} acte(s) : ${calculer ? "date d'affichage recalculée" : `affiché(s) le ${dateFr(date)}`}`)
       selection = new Set()
       version++
     } catch (e) {
@@ -131,8 +141,8 @@
   function changerStatut(choix: string) {
     if (choix === 'affiche') affichageOuvert = true
     else if (choix === 'archive') archivageOuvert = true
+    else if (choix === 'sans_suite') void archiver(true, 'classé sans suite')
     else if (choix === 'vigueur') void archiver(false)
-    else if (choix) void appliquer(choix)
   }
   async function archiver(archive: boolean, motif = '') {
     const ids = [...selection]
@@ -148,12 +158,6 @@
     } catch (e) {
       notify(String(e), 'error')
     }
-  }
-
-  async function confirmerPropositions() {
-    const parStatut = new Map<string, number[]>()
-    for (const a of propositionsSelection) parStatut.set(a.proposition, [...(parStatut.get(a.proposition) ?? []), a.id])
-    for (const [s, ids] of parStatut) await appliquer(s, ids)
   }
 </script>
 
@@ -179,9 +183,9 @@
   </select>
   <select class="input w-44" bind:value={statut}>
     <option value="">Tous les statuts</option>
-    <option value="a_confirmer">À confirmer</option>
+    <option value="en_vigueur">Affichés</option>
+    <option value="a_venir">À afficher (date à venir)</option>
     <option value="a_verser">À verser aux archives</option>
-    {#each Object.entries(statuts) as [v, l]}<option value={v}>{l}</option>{/each}
   </select>
   <label class="flex h-9 cursor-pointer items-center gap-2 rounded-control border border-line bg-surface px-3 text-[13px]">
     <input type="checkbox" bind:checked={pjManquantes} />PJ manquantes
@@ -195,23 +199,18 @@
   <div class="sticky top-0 z-20 mb-3 flex flex-wrap items-center gap-2 rounded-control border border-primary/30 bg-surface px-4 py-2.5 text-[13px] shadow-sm">
     <span class="font-medium">{selection.size} acte(s) sélectionné(s)</span>
     <div class="flex-1"></div>
-    {#if propositionsSelection.length}
-      <button class="btn btn-secondary btn-sm" onclick={confirmerPropositions}><Lightbulb size={14} />Confirmer les propositions ({propositionsSelection.length})</button>
-    {/if}
     <button class="btn btn-secondary btn-sm" onclick={ouvrirDossiers}><FolderPlus size={14} />Dossier…</button>
     {#if statut === 'a_verser'}
       <button class="btn btn-secondary btn-sm" onclick={verser}><Archive size={14} />Versés aux archives</button>
     {/if}
     <select class="input h-8 w-52 text-[12.5px]" value="" onchange={(e) => { changerStatut(e.currentTarget.value); e.currentTarget.value = '' }} aria-label="Changer le statut de la sélection">
       <option value="" disabled>Changer le statut…</option>
-      <option value="importe">Importé</option>
-      <option value="affichable">Affichable</option>
-      <option value="affiche">Affiché…</option>
-      <option value="sans_suite">Classé sans suite</option>
+      <option value="affiche">Date et mode d'affichage…</option>
       {#if selectionArchivee}<option value="vigueur">Remis en vigueur</option>{/if}
+      {#if !selectionToutArchivee}<option value="sans_suite">Classé sans suite (archivé)</option>{/if}
       {#if !selectionToutArchivee}<option value="archive">Archivé…</option>{/if}
     </select>
-    <button class="btn btn-primary btn-sm" onclick={() => (affichageOuvert = true)}><Megaphone size={14} />Marquer affichés…</button>
+    <button class="btn btn-secondary btn-sm" onclick={() => (affichageOuvert = true)}><Megaphone size={14} />Date d'affichage…</button>
     <button class="btn btn-ghost btn-sm" onclick={() => (selection = new Set())}>Désélectionner</button>
   </div>
 {/if}
@@ -239,6 +238,7 @@
       </thead>
       <tbody>
         {#each actes as a (a.id)}
+          {@const s = suivi(a)}
           <tr class="cursor-pointer {selection.has(a.id) ? 'bg-primary-soft/50' : ''}" onclick={() => navigate('acte', { acteId: a.id })}>
             <td onclick={(e) => e.stopPropagation()}><input type="checkbox" checked={selection.has(a.id)} onchange={() => basculer(a.id)} aria-label="Sélectionner" /></td>
             <td class="whitespace-nowrap"><p class="font-semibold">{a.numero}</p><p class="text-[11.5px] text-muted">{a.annee}</p></td>
@@ -266,9 +266,8 @@
               {/if}
             </td>
             <td>
-              <span class="badge {badgesStatut[a.statut]}">{statuts[a.statut] ?? a.statut}</span>
-              {#if a.statut === 'affiche' && a.afficheLe}<p class="mt-0.5 text-[11.5px] text-muted">le {dateFr(a.afficheLe)}</p>{/if}
-              {#if a.proposition}<p class="mt-0.5 flex items-center gap-1 text-[11.5px] text-info" title={a.propositionRaison}><Lightbulb size={11} />{statuts[a.proposition]} ?</p>{/if}
+              <span class="badge {s.badge}">{s.libelle}</span>
+              {#if s.date}<p class="mt-0.5 text-[11.5px] text-muted">le {dateFr(s.date)}</p>{/if}
             </td>
           </tr>
         {:else}
@@ -281,7 +280,7 @@
 
 <ArchivageDialog bind:open={archivageOuvert} nombre={selection.size} onvalider={(motif) => archiver(true, motif)} />
 
-<AffichageDialog bind:open={affichageOuvert} nombre={selection.size} onvalider={(date, mode) => appliquer('affiche', [...selection], date, mode)} />
+<AffichageDialog bind:open={affichageOuvert} nombre={selection.size} onvalider={afficher} />
 
 <Modal bind:open={dossierOuvert} title="Ajouter à un dossier" subtitle={`${selection.size} acte(s) sélectionné(s)`} size="sm">
   <div class="space-y-3">

@@ -84,17 +84,19 @@ func TestCorpusImport(t *testing.T) {
 		parCat[a.Categorie]++
 	}
 	t.Logf("%d actes en base, %d avec des pièces jointes manquantes ; par catégorie : %v", len(liste), len(manquantes), parCat)
-	props := map[string]int{}
+	dates := map[string]int{}
 	for _, r := range liste {
 		a, _ := store.ActeParID(st.DB(), r.ID)
-		docs, _ := store.DocumentsActe(st.DB(), r.ID)
-		if p := Proposer(a, docs); p != nil {
-			props[p.Statut+" ("+p.Raison+")"]++
-		} else {
-			props["aucune proposition"]++
+		switch {
+		case a.ArchiveLe != "":
+			dates["archivé : "+a.ArchiveMotif]++
+		case a.AfficheCalcul != "":
+			dates["date calculée"]++
+		default:
+			dates["date d'import"]++
 		}
 	}
-	t.Logf("propositions de statut : %v", props)
+	t.Logf("affichage : %v", dates)
 	for _, complet := range []bool{false, true} {
 		r, err := g.VerifierIntegrite(complet)
 		if err != nil || len(r.Anomalies) != 0 {

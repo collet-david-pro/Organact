@@ -125,7 +125,7 @@ func TestActesDocumentsRecherche(t *testing.T) {
 		t.Error("deux actes de même référence doivent être refusés")
 	}
 	got, _ := ActeParRef(q, "0999999Z", "2025-2026", "39")
-	if got == nil || got.ID != a.ID || got.SeanceID != sid || got.Statut != StatutImporte {
+	if got == nil || got.ID != a.ID || got.SeanceID != sid || got.Statut != StatutAffiche {
 		t.Errorf("ActeParRef = %+v", got)
 	}
 	if none, _ := ActeParRef(q, "0999999Z", "2025-2026", "40"); none != nil {

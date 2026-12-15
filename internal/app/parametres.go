@@ -163,3 +163,20 @@ func (a *App) OuvrirDossierStockage() error { return montrerDansExplorateur(a.ba
 func (a *App) OuvrirDossierSauvegardes() error {
 	return montrerDansExplorateur(filepath.Join(a.baseDir, store.DataDir, store.BackupDir), true)
 }
+
+// GetCalculAffichage dit si la date d'affichage des actes déposés est
+// calculée (séance, délais) ; sinon, elle est leur date d'import.
+func (a *App) GetCalculAffichage() (bool, error) {
+	if a.ged == nil {
+		return false, errBase
+	}
+	return a.ged.CalculAffichage(), nil
+}
+
+// DefinirCalculAffichage active ou coupe le calcul de la date d'affichage.
+func (a *App) DefinirCalculAffichage(actif bool) error {
+	if a.ged == nil {
+		return errBase
+	}
+	return a.ged.DefinirCalculAffichage(actif)
+}

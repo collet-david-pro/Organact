@@ -42,13 +42,14 @@ func TestDossierDepot(t *testing.T) {
 		t.Fatalf("PDF et CSV du dossier, sans les sous-dossiers : %v", f)
 	}
 
-	// Rangé : déplacé dans « Importés » ; non reconnu : reste en place.
+	// Rangés (l'acte, et l'autre fichier comme pièce jointe en attente) :
+	// déplacés dans « Importés ».
 	res := e.importer(acte, autre)
-	if statuts(res) != "ajoute,ignore" {
+	if statuts(res) != "ajoute,pj_en_attente" {
 		t.Fatalf("statuts : %s", statuts(res))
 	}
-	if n := e.g.ArchiverDepot(res); n != 1 {
-		t.Fatalf("1 fichier archivé attendu, %d", n)
+	if n := e.g.ArchiverDepot(res); n != 2 {
+		t.Fatalf("2 fichiers archivés attendus, %d", n)
 	}
 	if _, err := os.Stat(filepath.Join(depot, SousDossierImportes, "2025-2026_7_0999999Z.pdf")); err != nil {
 		t.Error("l'acte rangé doit être dans « Importés »")
@@ -56,8 +57,8 @@ func TestDossierDepot(t *testing.T) {
 	if _, err := os.Stat(acte); err == nil {
 		t.Error("l'acte rangé ne doit plus être dans le dossier de dépôt")
 	}
-	if _, err := os.Stat(autre); err != nil {
-		t.Error("un fichier non reconnu reste dans le dossier de dépôt")
+	if _, err := os.Stat(filepath.Join(depot, SousDossierImportes, "Notes.pdf")); err != nil {
+		t.Error("la pièce jointe mise en attente doit être dans « Importés »")
 	}
 
 	// Téléchargé une deuxième fois : déjà présent, archivé sans écraser le premier.

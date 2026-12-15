@@ -21,19 +21,26 @@ func TestCreerDecouverte(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	actes, err := store.ListeActes(st.DB(), store.FiltreActes{})
+	actes, err := store.ListeActes(st.DB(), store.FiltreActes{Archives: store.ArchivesTous})
 	if err != nil || len(actes) != len(actesDecouverte) {
 		t.Fatalf("%d actes (%v), attendu %d", len(actes), err, len(actesDecouverte))
 	}
 	n := map[string]int{}
 	for _, a := range actes {
-		n[a.Statut]++
+		switch {
+		case a.ArchiveLe != "":
+			n["archivé"]++
+		case a.Statut == store.StatutAffiche && a.AfficheLe != "":
+			n["affiché"]++
+		default:
+			n[a.Statut]++
+		}
 		if !a.ASonPDF {
 			t.Errorf("acte %s sans son PDF", a.Numero)
 		}
 	}
-	if n[store.StatutAffiche] == 0 || n[store.StatutAffichable] == 0 || n[store.StatutImporte] == 0 || n[store.StatutSansSuite] == 0 {
-		t.Errorf("statuts variés attendus : %v", n)
+	if n["affiché"] == 0 || n["archivé"] != 1 || len(n) != 2 {
+		t.Errorf("actes affichés et un acte classé sans suite attendus : %v", n)
 	}
 	if l, _ := store.ListeActes(st.DB(), store.FiltreActes{PJManquantes: true}); len(l) != 2 {
 		t.Errorf("%d acte(s) aux pièces jointes manquantes, attendu 2", len(l))

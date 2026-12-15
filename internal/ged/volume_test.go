@@ -112,13 +112,7 @@ func TestVolume(t *testing.T) {
 		}
 	})
 	mesure("actes aux pièces jointes manquantes", func() { _, _ = store.ListeActes(e.st.DB(), store.FiltreActes{PJManquantes: true}) })
-	mesure("propositions de statut (liste des actes)", func() {
-		for _, id := range ids {
-			a, _ := store.ActeParID(e.st.DB(), id)
-			docs, _ := store.DocumentsActe(e.st.DB(), id)
-			Proposer(a, docs)
-		}
-	})
+	mesure("actes à afficher (date à venir)", func() { _, _ = store.ListeActes(e.st.DB(), store.FiltreActes{Statut: store.FiltreAVenir}) })
 	mesure("fiche d'un acte (documents, journal)", func() {
 		_, _ = store.DocumentsActe(e.st.DB(), ids[0])
 		_, _ = store.JournalActe(e.st.DB(), ids[0])

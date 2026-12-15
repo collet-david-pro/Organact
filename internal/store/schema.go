@@ -213,6 +213,23 @@ ALTER TABLE actes ADD COLUMN pj_indisponible INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE actes ADD COLUMN archive_le TEXT NOT NULL DEFAULT '';
 ALTER TABLE actes ADD COLUMN archive_motif TEXT NOT NULL DEFAULT '';
 `, publierVersionsChoisies},
+	{10, "acte affiché dès son dépôt, date d'affichage calculée", `
+-- Explication d'une date d'affichage calculée (vide : date saisie ou date
+-- d'import, qu'aucun recalcul ne remplace).
+ALTER TABLE actes ADD COLUMN affiche_calcul TEXT NOT NULL DEFAULT '';
+
+-- Un acte est désormais affiché ou archivé. Un acte classé sans suite est
+-- archivé avec ce motif (il n'a jamais été affiché : pas de date).
+UPDATE actes SET archive_le = substr(modifie_le, 1, 10), archive_motif = 'classé sans suite'
+	WHERE statut = 'sans_suite' AND archive_le = '';
+UPDATE actes SET statut = 'affiche', affiche_le = '', affiche_mode = '', publier_notifie = 0
+	WHERE statut = 'sans_suite';
+
+-- Les actes importés ou affichables passent en « affiché » à leur date
+-- d'import ; les actes déjà affichés gardent leur date.
+UPDATE actes SET statut = 'affiche', affiche_le = substr(cree_le, 1, 10), affiche_mode = 'affichage'
+	WHERE statut IN ('importe', 'affichable');
+`, nil},
 }
 
 // publierVersionsChoisies : jusqu'ici, une pièce jointe cochée « publique »

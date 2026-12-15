@@ -22,6 +22,7 @@ func (a *App) EnregistrerCopieModifiee(sourceID int64, contenuBase64, descriptio
 // CombinerActe produit le PDF combiné d'un acte (documents dans l'ordre
 // donné) et renvoie l'identifiant du document créé.
 func (a *App) CombinerActe(acteID int64, documents []int64, pageDeGarde bool) (int64, error) {
+	defer a.aPublier()
 	if a.ged == nil {
 		return 0, errBase
 	}

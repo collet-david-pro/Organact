@@ -438,9 +438,10 @@ func (g *GED) ImporterSauvegarde(zipPath string) (*RapportImport, error) {
 		r.Actes++
 	}
 
-	// Documents sans acte : procès-verbaux de séance, suivi en attente.
+	// Documents sans acte : procès-verbaux de séance, suivi et pièces
+	// jointes en attente.
 	for _, d := range parActe[0] {
-		if d.SeanceID == 0 && d.Ref == "" {
+		if d.SeanceID == 0 && d.Ref == "" && d.Role != store.RolePieceJointe {
 			continue
 		}
 		if deja, _ := store.DocumentsParEmpreinte(q, d.SHA256); len(deja) > 0 {

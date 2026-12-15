@@ -25,6 +25,12 @@ export function navigate(page: Page, params: RouteParams = {}) {
   route.params = params
 }
 
+// Liste des actes : filtres en cours, gardés quand on revient sur la liste
+// après avoir consulté un acte, et ordre des actes affichés, que la fiche
+// d'un acte suit pour passer au précédent ou au suivant.
+export type FiltresListe = { annee: string; categorieId: number; statut: string; texte: string; pjManquantes: boolean; archives: boolean }
+export const listeActes = $state<{ filtres: FiltresListe | null; ids: number[] }>({ filtres: null, ids: [] })
+
 // Notifications éphémères (coin inférieur droit).
 export type Toast = { id: number; kind: 'success' | 'error' | 'info'; text: string }
 export const toasts = $state<Toast[]>([])

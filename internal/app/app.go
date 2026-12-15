@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
 	"os"
@@ -29,7 +30,7 @@ import (
 )
 
 // Version de l'application. La compilation d'une release la remplace par
-// le numéro du tag : -ldflags "-X organact/internal/app.Version=1.2.1".
+// le numéro du tag : -ldflags "-X organact/internal/app.Version=1.2.2".
 var Version = "1.0.0-dev"
 
 // App est le service unique lié à l'interface.
@@ -44,7 +45,6 @@ type App struct {
 	integrite  *ged.RapportIntegrite // dernier contrôle d'intégrité
 	pub        publication           // mise à jour des dossiers publics
 	ocr        reconnaissance        // reconnaissance du texte des documents scannés
-	attente    fichiersEnAttente     // pièces jointes reçues, avant rattachement
 	// aConvertir : format de la base d'une version précédente, pas encore
 	// ouverte (0 : rien à convertir) ; l'interface propose une sauvegarde
 	// complète avant la conversion.
@@ -67,6 +67,7 @@ func New(baseDir string) *App {
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	go a.publicationEnContinu()
+	go a.publicationQuotidienne()
 	if a.ouvrirAuDemarrage() {
 		go a.controleDemarrage()
 		a.aReconnaitre()
@@ -218,6 +219,22 @@ type Analyse struct {
 	Doublon       bool     `json:"doublon"`   // copie identique d'un fichier déjà présent dans la sélection
 	Alertes       []string `json:"alertes"`
 	Erreur        string   `json:"erreur"`
+	// Pièce jointe (fichier qui n'est pas un document Dém'Act) : Acte est la
+	// clé de l'acte auquel la rattacher, proposé s'il est le seul du même
+	// dossier (vide : en attente) ; Association en dit la raison ;
+	// ActesDossier liste les actes du même dossier (ce lot et déjà rangés).
+	Acte         string      `json:"acte"`
+	Association  string      `json:"association"`
+	ActesDossier []ChoixActe `json:"actesDossier"`
+}
+
+// TypePieceJointe : fichier rangé comme pièce jointe à l'ajout.
+const TypePieceJointe = "piece_jointe"
+
+// ChoixActe est un acte proposé pour une pièce jointe à l'ajout.
+type ChoixActe struct {
+	Cle     string `json:"cle"` // UAI/année/numéro
+	Libelle string `json:"libelle"`
 }
 
 var typeLibelles = map[demact.Kind]string{
@@ -228,11 +245,26 @@ var typeLibelles = map[demact.Kind]string{
 	demact.KindInconnu:   "Autre document",
 }
 
+// rangType ordonne les lignes de l'ajout : actes, suivi, pièces jointes.
+func rangType(t string) int {
+	switch t {
+	case string(demact.KindActe):
+		return 0
+	case TypePieceJointe:
+		return 2
+	case "":
+		return 3
+	}
+	return 1
+}
+
 // AnalyserFichiers lit les fichiers et dossiers donnés (les dossiers sont
-// parcourus à la recherche de PDF) et renvoie ce qui a été reconnu, trié par
-// établissement, année et numéro. Rien n'est encore enregistré.
+// parcourus) et renvoie ce qui a été reconnu, trié par établissement, année
+// et numéro. Les fichiers qui ne viennent pas de Dém'Act sont des pièces
+// jointes : celle qui partage son dossier avec un seul acte lui est
+// proposée. Rien n'est encore enregistré.
 func (a *App) AnalyserFichiers(chemins []string) []Analyse {
-	files := expandPDFs(chemins)
+	files := expandFichiers(chemins, false)
 	out := make([]Analyse, len(files))
 
 	var wg sync.WaitGroup
@@ -252,8 +284,12 @@ func (a *App) AnalyserFichiers(chemins []string) []Analyse {
 
 	sort.SliceStable(out, func(i, j int) bool {
 		x, y := out[i], out[j]
-		if (x.Type == "") != (y.Type == "") {
-			return x.Type != ""
+		// Pièces jointes à la fin, groupées par dossier.
+		if rx, ry := rangType(x.Type), rangType(y.Type); rx >= 2 || ry >= 2 {
+			if rx != ry {
+				return rx < ry
+			}
+			return x.Chemin < y.Chemin
 		}
 		if x.UAI != y.UAI {
 			return x.UAI < y.UAI
@@ -276,7 +312,58 @@ func (a *App) AnalyserFichiers(chemins []string) []Analyse {
 			seen[h] = true
 		}
 	}
+	a.preassocier(out)
 	return out
+}
+
+// preassocier propose à chaque pièce jointe l'acte de son dossier : actes de
+// ce lot, puis actes déjà rangés importés du même dossier.
+func (a *App) preassocier(out []Analyse) {
+	parDossier := map[string][]ChoixActe{}
+	ajouter := func(dir string, c ChoixActe) {
+		for _, x := range parDossier[dir] {
+			if x.Cle == c.Cle {
+				return
+			}
+		}
+		parDossier[dir] = append(parDossier[dir], c)
+	}
+	for _, r := range out {
+		if r.Type == string(demact.KindActe) && !r.Doublon && r.Cle != "" {
+			ajouter(filepath.Dir(r.Chemin), ChoixActe{r.Cle, "n° " + r.Numero + " · " + r.Annee + " · " + r.Objet})
+		}
+	}
+	for i := range out {
+		r := &out[i]
+		if r.Type != TypePieceJointe {
+			continue
+		}
+		dir := filepath.Dir(r.Chemin)
+		if _, vu := parDossier[dir]; !vu && a.ged != nil && a.st != nil {
+			for _, id := range a.ged.ActesDuDossier(dir) {
+				if ac, err := store.ActeParID(a.st.DB(), id); err == nil && ac != nil {
+					ajouter(dir, ChoixActe{ac.UAI + "/" + ac.Annee + "/" + ac.Numero, "n° " + ac.Numero + " · " + ac.Annee + " · " + ac.Objet + " (déjà rangé)"})
+				}
+			}
+			if _, vu := parDossier[dir]; !vu {
+				parDossier[dir] = nil
+			}
+		}
+		r.ActesDossier = parDossier[dir]
+		if r.ActesDossier == nil {
+			r.ActesDossier = []ChoixActe{}
+		}
+		switch n := len(r.ActesDossier); {
+		case n == 1:
+			c := r.ActesDossier[0]
+			r.Acte = c.Cle
+			r.Association = "même dossier que l'acte " + strings.SplitN(c.Libelle, " · ", 2)[0]
+		case n > 1:
+			r.Association = fmt.Sprintf("même dossier que %d actes : en attente, proposée à ces actes", n)
+		default:
+			r.Association = "aucun acte dans le même dossier : en attente"
+		}
+	}
 }
 
 func (a *App) analyser(path string) Analyse {
@@ -288,22 +375,28 @@ func (a *App) analyser(path string) Analyse {
 	}
 	sum := sha256.Sum256(data)
 	res.Empreinte = hex.EncodeToString(sum[:])
+	pieceJointe := func() Analyse {
+		res.Type, res.TypeLibelle, res.Alertes = TypePieceJointe, "Pièce jointe", []string{}
+		res.Objet = strings.TrimSuffix(res.NomFichier, filepath.Ext(res.NomFichier))
+		return res
+	}
+	if !strings.EqualFold(filepath.Ext(path), ".pdf") {
+		return pieceJointe()
+	}
 	pages, err := pdftext.PagesFromBytes(data)
 	var lines []string
 	for _, p := range pages {
 		lines = append(lines, p...)
 	}
 	if err != nil {
-		res.Erreur = err.Error()
-		res.TypeLibelle = typeLibelles[demact.KindInconnu]
-		return res
+		return pieceJointe() // PDF illisible (scan…) : pas un document Dém'Act
 	}
 	doc := demact.Parse(lines, path)
 	res.Type = string(doc.Kind)
 	res.TypeLibelle = typeLibelles[doc.Kind]
 	res.Alertes = append(res.Alertes, doc.Alertes...)
 	if doc.Kind == demact.KindInconnu {
-		return res
+		return pieceJointe()
 	}
 	res.Cle = doc.Ref.Key()
 	res.Annee, res.Numero, res.UAI = doc.Ref.AnneeScolaire, doc.Ref.Numero, doc.Ref.UAI
@@ -363,13 +456,28 @@ func numeroTri(n string) int {
 	return b*1000 + v
 }
 
-// expandPDFs remplace chaque dossier par les PDF qu'il contient (sous-dossiers
-// compris) et élimine les chemins en double.
-func expandPDFs(chemins []string) []string {
+// expandFichiers remplace chaque dossier par les fichiers qu'il contient
+// (sous-dossiers compris) et élimine les chemins en double. pdfSeuls : seuls
+// les PDF sont gardés. Les fichiers système et temporaires (cachés, « ~$ »
+// de Word, Thumbs.db…) et les exports CSV (traités à part) sont écartés.
+func expandFichiers(chemins []string, pdfSeuls bool) []string {
 	var out []string
 	seen := map[string]bool{}
+	garder := func(p string) bool {
+		nom := strings.ToLower(filepath.Base(p))
+		ext := filepath.Ext(nom)
+		switch {
+		case pdfSeuls:
+			return ext == ".pdf"
+		case strings.HasPrefix(nom, ".") || strings.HasPrefix(nom, "~"),
+			nom == "thumbs.db" || nom == "desktop.ini",
+			ext == ".csv" || ext == ".tmp" || ext == ".lnk" || ext == ".url" || ext == ".ini":
+			return false
+		}
+		return true
+	}
 	add := func(p string) {
-		if !seen[p] {
+		if !seen[p] && garder(p) {
 			seen[p] = true
 			out = append(out, p)
 		}
@@ -380,13 +488,11 @@ func expandPDFs(chemins []string) []string {
 			continue
 		}
 		if !info.IsDir() {
-			if strings.EqualFold(filepath.Ext(c), ".pdf") {
-				add(c)
-			}
+			add(c)
 			continue
 		}
 		_ = filepath.WalkDir(c, func(p string, d fs.DirEntry, err error) error {
-			if err == nil && !d.IsDir() && strings.EqualFold(filepath.Ext(p), ".pdf") {
+			if err == nil && !d.IsDir() {
 				add(p)
 			}
 			return nil

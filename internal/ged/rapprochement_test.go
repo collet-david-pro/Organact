@@ -79,6 +79,18 @@ func TestRapprochementPJ(t *testing.T) {
 		t.Errorf("de nouveau attendues : %v", numeros(l))
 	}
 
+	// L'acte classé sans suite des données fictives est remis en vigueur :
+	// les décomptes qui suivent partent d'aucun acte archivé.
+	if l, _ := store.ListeActes(st.DB(), store.FiltreActes{Archives: store.ArchivesSeuls}); len(l) > 0 {
+		var deja []int64
+		for _, a := range l {
+			deja = append(deja, a.ID)
+		}
+		if err := g.ArchiverActes(deja, false, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	// Acte archivé : plus à compléter, plus dans la liste.
 	if err := g.ArchiverActe(a12, true, ""); err == nil {
 		t.Error("archivage sans motif accepté")

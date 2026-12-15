@@ -38,16 +38,6 @@ func (a *App) middleware(next http.Handler) http.Handler {
 			return
 		}
 		kind, idStr, _ := strings.Cut(rest, "/")
-		if kind == "recu" {
-			// Pièce reçue, pas encore rangée : lue par son jeton.
-			chemin, ok := a.attente.chemin(idStr)
-			if !ok {
-				http.NotFound(w, r)
-				return
-			}
-			servir(w, r, chemin)
-			return
-		}
 		id, err := strconv.ParseInt(idStr, 10, 64)
 		if err != nil {
 			http.NotFound(w, r)

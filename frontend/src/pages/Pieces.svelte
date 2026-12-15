@@ -1,213 +1,208 @@
 <script lang="ts">
-  // Pièces jointes reçues à part (scans, photos, PDF) : Organ'act lit chaque
-  // fichier (texte du PDF, ou reconnaissance de texte pour une image ou un
-  // scan) et propose les actes auxquels il manque une pièce jointe et qui lui
-  // ressemblent. L'utilisateur choisit l'acte, puis « Rattacher ».
-  import { CheckCircle2, FileText, Image, Link2, Loader2, Paperclip, ScanText, Upload, X } from '@lucide/svelte'
+  // Pièces jointes en attente de leur acte : déposées ici, ou importées avec
+  // les actes sans acte reconnu dans leur dossier. Organ'act lit leur texte
+  // (reconnaissance en arrière-plan pour les images et les scans) et propose
+  // les actes qui leur ressemblent, du plus probable au moins probable, avec
+  // les caractéristiques communes. L'utilisateur choisit l'acte, puis
+  // « Rattacher ».
+  import { CheckCircle2, ExternalLink, FileText, Image, Link2, Loader2, Paperclip, ScanText, Trash2, Upload } from '@lucide/svelte'
   import { onDestroy, onMount } from 'svelte'
   import { Api } from '../lib/api'
   import EmptyState from '../lib/components/EmptyState.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
-  import { lireTexte } from '../lib/ocr.svelte'
-  import { notify } from '../lib/state.svelte'
-  import { OnFileDrop, OnFileDropOff } from '../lib/wailsjs/runtime/runtime'
+  import { confirm, notify } from '../lib/state.svelte'
+  import { EventsOn, OnFileDrop, OnFileDropOff } from '../lib/wailsjs/runtime/runtime'
   import type { ged } from '../lib/wailsjs/go/models'
 
   type Acte = ged.ActeACompleter
-  type Piece = {
-    jeton: string
-    nom: string
-    ext: string
-    taille: number
-    texte: string
-    aLire: boolean
-    lecture: 'attente' | 'encours' | 'faite' | 'echec'
-    propositions: Acte[]
-    choix: number // acte choisi (0 : aucun)
-    voirTexte: boolean
-    rattachement: boolean
-  }
+  type Piece = ged.PieceEnAttente & { choix: number; voirTexte: boolean; enCours: boolean }
 
   let pieces = $state<Piece[]>([])
   let aCompleter = $state<Acte[]>([])
-  let analyse = $state(false)
+  let charge = $state(false)
+  let ajout = $state(false)
   let survol = $state(false)
   let rattachees = $state(0)
 
-  const images = ['.jpg', '.jpeg', '.png', '.bmp', '.gif', '.webp']
-  const url = (p: Piece) => `/organact-fichiers/recu/${p.jeton}`
+  const images = ['.jpg', '.jpeg', '.png', '.bmp', '.gif', '.webp', '.tif', '.tiff']
+  const ext = (p: Piece) => (p.nom.match(/\.[^.]+$/)?.[0] ?? '').toLowerCase()
+  const apercu = (p: Piece) => `/organact-fichiers/doc/${p.document.id}${ext(p).startsWith('.tif') ? '?png=1' : ''}`
   const taille = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} Ko` : `${(n / 1024 / 1024).toFixed(1)} Mo`)
   const libelleActe = (a: Acte) => `n° ${a.numero} · ${a.annee} · ${a.titre || a.objet}`
-
-  async function chargerACompleter() {
-    aCompleter = await Api.ActesACompleter().catch(() => [])
+  const origine = (p: Piece) => {
+    try {
+      return (JSON.parse(p.document.details) as { dossierOrigine?: string }).dossierOrigine ?? ''
+    } catch {
+      return ''
+    }
   }
 
-  async function analyser(chemins: string[]) {
-    if (!chemins?.length) return
-    analyse = true
+  // Recharge la liste en gardant les choix déjà faits.
+  async function charger() {
     try {
-      const deja = new Set(pieces.map((p) => p.nom + p.taille))
-      const recues = await Api.AnalyserPiecesRecues(chemins)
-      for (const r of recues) {
-        if (deja.has(r.nom + r.taille)) continue
-        pieces.push({ ...r, lecture: r.aLire ? 'attente' : 'faite', choix: r.propositions[0]?.id ?? 0, voirTexte: false, rattachement: false })
-      }
+      const [l, a] = await Promise.all([Api.PiecesEnAttente(), Api.ActesACompleter()])
+      const avant = new Map(pieces.map((p) => [p.document.id, p]))
+      pieces = l.map((p) => {
+        const old = avant.get(p.document.id)
+        const choix = old?.choix && (p.propositions.some((x) => x.id === old.choix) || a.some((x) => x.id === old.choix)) ? old.choix : (p.propositions[0]?.id ?? 0)
+        return { ...p, choix, voirTexte: old?.voirTexte ?? false, enCours: false } as Piece
+      })
+      aCompleter = a
+      charge = true
+    } catch (e) {
+      notify(String(e), 'error')
+    }
+  }
+
+  async function ajouter(chemins: string[]) {
+    if (!chemins?.length) return
+    ajout = true
+    try {
+      const res = await Api.MettrePiecesEnAttente(chemins)
+      const deja = res.filter((r) => r.statut === 'deja_present')
+      const erreurs = res.filter((r) => r.statut === 'erreur')
+      for (const r of [...deja, ...erreurs]) notify(`${r.chemin.split(/[\\/]/).pop()} : ${r.message}`, r.statut === 'erreur' ? 'error' : 'info')
+      await charger()
     } catch (e) {
       notify(String(e), 'error')
     } finally {
-      analyse = false
-    }
-    void lireEnAttente()
-  }
-
-  // Lecture des images et des scans, une pièce à la fois.
-  let lectureActive = false
-  async function lireEnAttente() {
-    if (lectureActive) return
-    lectureActive = true
-    try {
-      for (let p = pieces.find((x) => x.lecture === 'attente'); p; p = pieces.find((x) => x.lecture === 'attente')) {
-        p.lecture = 'encours'
-        try {
-          p.texte = await lireTexte(url(p), p.ext)
-          p.lecture = 'faite'
-          p.propositions = await Api.ProposerActesPiece(p.texte, p.nom)
-          if (!p.choix) p.choix = p.propositions[0]?.id ?? 0
-        } catch (e) {
-          p.lecture = 'echec'
-          console.warn('lecture impossible', p.nom, e)
-        }
-      }
-    } finally {
-      lectureActive = false
+      ajout = false
     }
   }
 
   async function rattacher(p: Piece) {
     if (!p.choix) return
-    p.rattachement = true
+    p.enCours = true
     try {
-      const r = await Api.RattacherPiece(p.jeton, p.choix, p.lecture === 'faite' && p.aLire ? p.texte : '')
+      const r = await Api.RattacherPieceEnAttente(p.document.id, p.choix)
       if (r.statut === 'erreur') {
         notify(r.message, 'error')
         return
       }
       notify(`${p.nom} : ${r.message}`)
-      pieces = pieces.filter((x) => x !== p)
       rattachees++
-      await chargerACompleter()
-      // Un acte complété ne se propose plus.
-      const restants = new Set(aCompleter.map((a) => a.id))
-      for (const x of pieces) {
-        x.propositions = x.propositions.filter((a) => restants.has(a.id))
-        if (!restants.has(x.choix)) x.choix = x.propositions[0]?.id ?? 0
-      }
+      await charger()
     } catch (e) {
       notify(String(e), 'error')
     } finally {
-      p.rattachement = false
+      p.enCours = false
+    }
+  }
+
+  async function supprimer(p: Piece) {
+    const ok = await confirm({
+      title: 'Supprimer cette pièce en attente ?',
+      message: `${p.nom} est retirée d'Organ'act. Le fichier d'origine, s'il existe encore, n'est pas touché.`,
+      confirmLabel: 'Supprimer',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      await Api.SupprimerPieceEnAttente(p.document.id)
+      await charger()
+    } catch (e) {
+      notify(String(e), 'error')
     }
   }
 
   onMount(() => {
-    void chargerACompleter()
+    void charger()
     OnFileDrop((_x, _y, paths) => {
       survol = false
-      void analyser(paths)
+      void ajouter(paths)
     }, false)
+    // Le texte des images et des scans arrive en arrière-plan : les propositions suivent.
+    return EventsOn('ocr', () => void charger())
   })
   onDestroy(() => OnFileDropOff())
 </script>
 
 <svelte:window ondragenter={() => (survol = true)} ondragleave={(e) => { if (!e.relatedTarget) survol = false }} />
 
-<PageHeader title="Rattacher des pièces jointes" subtitle="Scans, photos ou PDF reçus à part : Organ'act les lit et propose les actes auxquels il manque une pièce jointe.">
+<PageHeader title="Rattacher des pièces jointes" subtitle="Pièces jointes en attente de leur acte : Organ'act propose les actes qui leur ressemblent, du plus probable au moins probable.">
   {#snippet actions()}
-    <button class="btn btn-primary" disabled={analyse} onclick={async () => analyser(await Api.ChoisirPiecesRecues())}><Upload size={16} />Choisir des fichiers</button>
+    <button class="btn btn-primary" disabled={ajout} onclick={async () => ajouter(await Api.ChoisirPiecesRecues())}><Upload size={16} />Ajouter des fichiers</button>
   {/snippet}
 </PageHeader>
 
 <div class="space-y-4">
   <div class="card border-2 border-dashed {survol ? 'border-primary bg-primary-soft' : 'border-line'}">
-    {#if analyse}
-      <div class="flex items-center justify-center gap-2 p-8 text-[13px]"><Loader2 size={16} class="animate-spin text-primary" />Lecture des fichiers…</div>
-    {:else if !pieces.length}
-      <EmptyState icon={Paperclip} title="Glissez ici les pièces jointes reçues" text="PDF, photos ou scans (JPEG, PNG, TIFF…). Le texte des images et des documents scannés est lu sur ce poste, sans internet.">
-        <button class="btn btn-secondary" onclick={async () => analyser(await Api.ChoisirPiecesRecues())}><Upload size={16} />Choisir des fichiers</button>
+    {#if ajout}
+      <div class="flex items-center justify-center gap-2 p-8 text-[13px]"><Loader2 size={16} class="animate-spin text-primary" />Rangement des fichiers…</div>
+    {:else if charge && !pieces.length}
+      <EmptyState icon={Paperclip} title="Aucune pièce jointe en attente" text="Glissez ici les pièces reçues à part (PDF, photos, scans, documents Word…). Elles sont rangées en attente, puis proposées aux actes qui leur ressemblent. Les pièces importées avec les actes sans acte dans leur dossier arrivent aussi ici.">
+        <button class="btn btn-secondary" onclick={async () => ajouter(await Api.ChoisirPiecesRecues())}><Upload size={16} />Ajouter des fichiers</button>
       </EmptyState>
     {:else}
-      <p class="p-4 text-center text-[13px] text-muted">Glissez d'autres fichiers ici pour les ajouter à la liste.</p>
+      <p class="p-4 text-center text-[13px] text-muted">Glissez d'autres fichiers ici pour les mettre en attente.</p>
     {/if}
   </div>
 
   {#if rattachees}
     <div class="alert alert-success flex items-center gap-2 text-[13px]"><CheckCircle2 size={15} />{rattachees} pièce(s) rattachée(s) depuis l'ouverture de cette page.</div>
   {/if}
-  {#if !aCompleter.length}
-    <div class="alert alert-info text-[13px]">Aucun acte n'attend de pièce jointe : les pièces reçues ne peuvent être rattachées que depuis la fiche d'un acte.</div>
-  {/if}
 
-  {#each pieces as p (p.jeton)}
+  {#each pieces as p (p.document.id)}
     <div class="card space-y-3 p-5 text-[13px]">
       <div class="flex items-start gap-4">
-        {#if images.includes(p.ext)}
-          <img src={url(p)} alt="" class="h-24 w-20 shrink-0 rounded-control border border-line object-cover" />
+        {#if images.includes(ext(p))}
+          <img src={apercu(p)} alt="" class="h-24 w-20 shrink-0 rounded-control border border-line object-cover" />
         {:else}
           <div class="flex h-24 w-20 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-muted">
-            {#if p.ext === '.pdf'}<FileText size={26} />{:else}<Image size={26} />{/if}
+            {#if ext(p) === '.pdf'}<FileText size={26} />{:else}<Image size={26} />{/if}
           </div>
         {/if}
         <div class="min-w-0 flex-1 space-y-1">
           <div class="flex items-start justify-between gap-2">
             <p class="truncate font-medium" title={p.nom}>{p.nom}</p>
-            <button class="btn btn-ghost btn-icon btn-sm" title="Retirer de la liste" onclick={() => (pieces = pieces.filter((x) => x !== p))}><X size={14} /></button>
+            <div class="flex shrink-0 gap-1">
+              <button class="btn btn-ghost btn-icon btn-sm" title="Ouvrir" onclick={() => Api.OuvrirDocument(p.document.id).catch((e) => notify(String(e), 'error'))}><ExternalLink size={14} /></button>
+              <button class="btn btn-ghost btn-icon btn-sm" title="Supprimer la pièce en attente" onclick={() => supprimer(p)}><Trash2 size={14} /></button>
+            </div>
           </div>
-          <p class="text-[12px] text-muted">{taille(p.taille)}</p>
-          {#if p.lecture === 'attente' || p.lecture === 'encours'}
-            <p class="flex items-center gap-1.5 text-info"><Loader2 size={13} class="animate-spin" />{p.lecture === 'encours' ? 'Lecture du texte…' : 'En attente de lecture…'}</p>
-          {:else if p.lecture === 'echec'}
-            <p class="text-warning">Texte illisible : choisissez l'acte dans la liste.</p>
-          {:else if p.texte}
+          <p class="text-[12px] text-muted">{taille(p.document.taille)}{origine(p) ? ` · venue de ${origine(p)}` : ''}</p>
+          {#if p.texte}
             <button class="flex cursor-pointer items-center gap-1.5 text-[12px] text-primary hover:underline" onclick={() => (p.voirTexte = !p.voirTexte)}>
               <ScanText size={13} />{p.voirTexte ? 'Masquer le texte lu' : 'Voir le texte lu'}
             </button>
             {#if p.voirTexte}<p class="max-h-40 overflow-auto rounded-control bg-surface-2 p-2 text-[12px] whitespace-pre-line">{p.texte}</p>{/if}
           {:else}
-            <p class="text-muted">Aucun texte lu : choisissez l'acte dans la liste.</p>
+            <p class="text-muted">Aucun texte lu pour l'instant : une image ou un scan est lu en arrière-plan (Paramètres › Général), un document Word ne l'est pas.</p>
           {/if}
         </div>
       </div>
 
-      {#if p.lecture !== 'attente' && p.lecture !== 'encours' && aCompleter.length}
-        <div class="space-y-1.5 border-t border-line pt-3">
-          {#if p.propositions.length}
-            <p class="label">Actes proposés</p>
-            {#each p.propositions as a (a.id)}
-              <label class="flex cursor-pointer items-start gap-2 rounded-control border p-2.5 {p.choix === a.id ? 'border-primary bg-primary-soft' : 'border-line'}">
-                <input type="radio" class="mt-0.5" name={`choix-${p.jeton}`} checked={p.choix === a.id} onchange={() => (p.choix = a.id)} />
-                <span class="min-w-0">
-                  <span class="block">{libelleActe(a)}</span>
-                  <span class="block text-[12px] text-muted">
-                    {a.manquantes} pièce(s) manquante(s){a.motsCommuns.length ? ` · en commun : ${a.motsCommuns.join(', ')}` : ''}
-                  </span>
+      <div class="space-y-1.5 border-t border-line pt-3">
+        {#if p.propositions.length}
+          <p class="label">Actes proposés, du plus probable au moins probable</p>
+          {#each p.propositions as a (a.id)}
+            <label class="flex cursor-pointer items-start gap-2 rounded-control border p-2.5 {p.choix === a.id ? 'border-primary bg-primary-soft' : 'border-line'}">
+              <input type="radio" class="mt-0.5" name={`choix-${p.document.id}`} checked={p.choix === a.id} onchange={() => (p.choix = a.id)} />
+              <span class="min-w-0">
+                <span class="block">
+                  {libelleActe(a)}
+                  {#if a.autreCategorie}<span class="badge badge-warning ml-1" title="La pièce semble d'une autre catégorie que l'acte : proposé sur des indices sûrs">autre catégorie</span>{/if}
                 </span>
-              </label>
-            {/each}
-          {:else}
-            <p class="text-muted">Aucun acte à compléter ne ressemble à ce fichier.</p>
-          {/if}
-          <div class="flex flex-wrap items-center gap-2 pt-1">
-            <select class="input h-8 max-w-md text-[12.5px]" value={String(p.choix)} onchange={(e) => (p.choix = Number(e.currentTarget.value))}>
-              <option value="0">{p.propositions.length ? 'Ou un autre acte à compléter…' : 'Choisir un acte à compléter…'}</option>
-              {#each aCompleter as a (a.id)}<option value={String(a.id)}>{libelleActe(a)} ({a.manquantes} manquante(s))</option>{/each}
-            </select>
-            <button class="btn btn-primary btn-sm" disabled={!p.choix || p.rattachement} onclick={() => rattacher(p)}>
-              {#if p.rattachement}<Loader2 size={14} class="animate-spin" />{:else}<Link2 size={14} />{/if}Rattacher
-            </button>
-          </div>
+                <span class="block text-[12px] text-muted">
+                  {a.raisons.join(', ')}{a.manquantes > 0 ? ` · ${a.manquantes} pièce(s) manquante(s)` : ''}
+                </span>
+              </span>
+            </label>
+          {/each}
+        {:else}
+          <p class="text-muted">Aucun acte ne partage de caractéristique sûre avec cette pièce (numéro d'acte, montant, date, nom, dossier) : choisissez l'acte dans la liste.</p>
+        {/if}
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <select class="input h-8 max-w-md text-[12.5px]" value={String(p.choix)} onchange={(e) => (p.choix = Number(e.currentTarget.value))}>
+            <option value="0">{p.propositions.length ? 'Ou un autre acte à compléter…' : 'Choisir un acte à compléter…'}</option>
+            {#each p.propositions.filter((a) => !aCompleter.some((x) => x.id === a.id)) as a (a.id)}<option value={String(a.id)}>{libelleActe(a)}</option>{/each}
+            {#each aCompleter as a (a.id)}<option value={String(a.id)}>{libelleActe(a)} ({a.manquantes} manquante(s))</option>{/each}
+          </select>
+          <button class="btn btn-primary btn-sm" disabled={!p.choix || p.enCours} onclick={() => rattacher(p)}>
+            {#if p.enCours}<Loader2 size={14} class="animate-spin" />{:else}<Link2 size={14} />{/if}Rattacher
+          </button>
         </div>
-      {/if}
+      </div>
     </div>
   {/each}
 </div>

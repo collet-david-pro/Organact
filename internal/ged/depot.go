@@ -115,7 +115,7 @@ func (g *GED) ArchiverDepot(res []Resultat) int {
 	var chemins []string
 	for _, r := range res {
 		switch r.Statut {
-		case ResAjoute, ResRattache, ResEnAttente, ResDejaPresent:
+		case ResAjoute, ResRattache, ResEnAttente, ResDejaPresent, ResPJ, ResPJAttente:
 			chemins = append(chemins, r.Chemin)
 		}
 	}

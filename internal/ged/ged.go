@@ -21,6 +21,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -92,6 +93,11 @@ const (
 type Demande struct {
 	Chemin    string `json:"chemin"`
 	Categorie string `json:"categorie"`
+	// PieceJointe : fichier qui n'est pas un document Dém'Act, rangé comme
+	// pièce jointe. Acte : clé (UAI/année/numéro) de l'acte auquel le
+	// rattacher, choisie à l'ajout ; vide, la pièce part en attente.
+	PieceJointe bool   `json:"pieceJointe"`
+	Acte        string `json:"acte"`
 }
 
 // Resultat rend compte de l'import d'un fichier.
@@ -110,15 +116,21 @@ type analyse struct {
 }
 
 // Importer range les fichiers demandés : les actes d'abord, puis les
-// documents de suivi, pour que ceux-ci trouvent leur acte dans le même lot.
-// Les autres fichiers sont ignorés (ils s'ajoutent comme pièces jointes,
-// depuis la fiche de l'acte).
+// documents de suivi, pour que ceux-ci trouvent leur acte dans le même lot,
+// enfin les pièces jointes (fichiers qui ne viennent pas de Dém'Act) :
+// rattachées à l'acte choisi, ou mises en attente, avec pour indice les
+// actes importés du même dossier.
 func (g *GED) Importer(demandes []Demande) []Resultat {
 	res := make([]Resultat, len(demandes))
 	var items []*analyse
 	index := map[*analyse]int{}
+	var pjs []int
 	for i, d := range demandes {
 		res[i] = Resultat{Chemin: d.Chemin}
+		if d.PieceJointe {
+			pjs = append(pjs, i)
+			continue
+		}
 		data, err := os.ReadFile(d.Chemin)
 		if err != nil {
 			res[i].Statut, res[i].Message = ResErreur, err.Error()
@@ -126,7 +138,7 @@ func (g *GED) Importer(demandes []Demande) []Resultat {
 		}
 		doc, err := g.analyser(d.Chemin, data)
 		if err != nil || doc.Kind == demact.KindInconnu {
-			res[i].Statut, res[i].Message = ResIgnore, "ce n'est pas un document Dém'Act : ajoutez-le comme pièce jointe depuis la fiche de l'acte"
+			pjs = append(pjs, i) // pas un document Dém'Act : pièce jointe
 			continue
 		}
 		sum := sha256.Sum256(data)
@@ -155,10 +167,59 @@ func (g *GED) Importer(demandes []Demande) []Resultat {
 			touches[r.ActeID] = true
 		}
 	}
+
+	// Pièces jointes : actes du même dossier (ce lot et imports précédents).
+	parDossier := map[string][]int64{}
+	for _, a := range items {
+		if r := res[index[a]]; a.doc.Kind == demact.KindActe && r.ActeID != 0 {
+			dir := filepath.Dir(a.Chemin)
+			parDossier[dir] = append(parDossier[dir], r.ActeID)
+		}
+	}
+	for _, i := range pjs {
+		d := demandes[i]
+		dir := filepath.Dir(d.Chemin)
+		dossier := parDossier[dir]
+		for _, id := range g.ActesDuDossier(dir) {
+			if !slices.Contains(dossier, id) {
+				dossier = append(dossier, id)
+			}
+		}
+		var r Resultat
+		if acte := g.acteParCle(d.Acte); acte != nil {
+			r = g.ajouterPJ(acte, d.Chemin, 0)
+			if r.Statut == ResPJ {
+				r.Message = fmt.Sprintf("%s (acte n° %s)", r.Message, acte.Numero)
+				_ = g.EcrireManifeste(acte.ID)
+			}
+		} else {
+			r = g.MettreEnAttente(d.Chemin, dossier)
+		}
+		r.Chemin = d.Chemin
+		res[i] = r
+	}
 	for id := range touches {
 		_ = g.EcrireManifeste(id)
 	}
 	return res
+}
+
+// acteParCle retrouve un acte par sa clé « UAI/année/numéro » (nil si
+// inconnu ou clé vide).
+func (g *GED) acteParCle(cle string) *store.Acte {
+	uai, reste, ok := strings.Cut(cle, "/")
+	if !ok {
+		return nil
+	}
+	annee, numero, ok := strings.Cut(reste, "/")
+	if !ok {
+		return nil
+	}
+	a, err := store.ActeParRef(g.st.DB(), uai, annee, numero)
+	if err != nil {
+		return nil
+	}
+	return a
 }
 
 // dejaPresent cherche un document identique déjà rangé.
@@ -244,6 +305,11 @@ func (g *GED) importerActe(a *analyse) (Resultat, error) {
 			return err
 		}
 		acte.CategorieID = catID
+		reunieLe := ""
+		if ac.Seance != nil {
+			reunieLe = dateISO(ac.Seance.ReunieLe)
+		}
+		g.afficherAuDepot(q, acte, reunieLe)
 		if acte.ID == 0 {
 			err = store.InsertActe(q, acte)
 		} else {
@@ -252,7 +318,8 @@ func (g *GED) importerActe(a *analyse) (Resultat, error) {
 		if err != nil {
 			return err
 		}
-		if _, err := g.insererDocument(q, acte.ID, store.RoleActe, "Acte", 0, dest, filepath.Base(a.Chemin), a.sha, "{}", a.doc.Texte); err != nil {
+		origine, _ := json.Marshal(detailsAttente{DossierOrigine: filepath.Dir(a.Chemin)})
+		if _, err := g.insererDocument(q, acte.ID, store.RoleActe, "Acte", 0, dest, filepath.Base(a.Chemin), a.sha, string(origine), a.doc.Texte); err != nil {
 			return err
 		}
 		return store.Journaliser(q, "import", acte.ID, "acte importé depuis "+a.Chemin)
@@ -265,6 +332,15 @@ func (g *GED) importerActe(a *analyse) (Resultat, error) {
 	msg := fmt.Sprintf("acte n° %s rangé dans « %s »", ac.Numero, categorie)
 	if n, err := g.rattacherEnAttente(acte); err == nil && n > 0 {
 		msg += fmt.Sprintf(", %d document(s) de suivi rattaché(s)", n)
+		_ = g.recalculerAffichage(acte.ID)
+	}
+	if a, err := store.ActeParID(g.st.DB(), acte.ID); err == nil && a != nil {
+		switch {
+		case a.ArchiveLe != "":
+			msg += " ; " + a.ArchiveMotif
+		case a.AfficheLe != "":
+			msg += " ; affiché le " + dateFr(a.AfficheLe)
+		}
 	}
 	return Resultat{Statut: ResAjoute, ActeID: acte.ID, Message: msg}, nil
 }
@@ -311,6 +387,9 @@ func (g *GED) importerSuivi(a *analyse) (Resultat, error) {
 	if acte == nil {
 		return Resultat{Statut: ResEnAttente,
 			Message: fmt.Sprintf("%s : l'acte n° %s de %s n'est pas encore importé, le document l'attend", libelle, ref.Numero, ref.AnneeScolaire)}, nil
+	}
+	if role == store.RoleRecepisse {
+		_ = g.recalculerAffichage(acte.ID)
 	}
 	return Resultat{Statut: ResRattache, ActeID: acte.ID, Message: libelle + " rangé avec l'acte n° " + ref.Numero}, nil
 }
@@ -609,7 +688,7 @@ func descriptionSuivi(doc *demact.Document) (role, libelle, details string) {
 	case doc.Recepisse != nil:
 		role, libelle = store.RoleRecepisse, "Récépissé de transmission"
 		d = map[string]any{"dateTransmission": doc.Recepisse.DateTransmission.Format("2006-01-02 15:04:05"),
-			"destinataires": doc.Recepisse.Destinataires}
+			"dateValidation": dateISO(doc.Recepisse.DateValidation), "destinataires": doc.Recepisse.Destinataires}
 	case doc.Accuse != nil:
 		role, libelle = store.RoleAccuse, "Accusé de réception "+autorite(doc.Accuse.Autorite)
 		d = map[string]any{"identifiant": doc.Accuse.Identifiant, "autorite": doc.Accuse.Autorite,
